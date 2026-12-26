@@ -5,12 +5,15 @@ export interface DifficultyConfig {
   label: string;
   shortLabel: string;
   gridHint: string;
-  baseScore: number;
+  /** Points awarded per playable letter in the grid */
+  pointsPerLetter: number;
+  /** Fallback letter count if manifest omits letterCount */
+  typicalLetters: number;
   penalties: {
-    checkChar: number;
-    checkWord: number;
-    checkAll: number;
-    revealWord: number;
+    /** Points deducted for each wrong letter flagged during a check */
+    checkWrongPerLetter: number;
+    /** Points deducted for each letter revealed */
+    revealPerLetter: number;
   };
 }
 
@@ -22,12 +25,11 @@ export const DIFFICULTY_CONFIG: Record<Difficulty, DifficultyConfig> = {
     label: 'Ușor',
     shortLabel: 'Ușor',
     gridHint: '6×6 · cuvinte uzuale',
-    baseScore: 100,
+    pointsPerLetter: 5,
+    typicalLetters: 28,
     penalties: {
-      checkChar: 2,
-      checkWord: 5,
-      checkAll: 15,
-      revealWord: 20,
+      checkWrongPerLetter: 2,
+      revealPerLetter: 5,
     },
   },
   normal: {
@@ -35,12 +37,11 @@ export const DIFFICULTY_CONFIG: Record<Difficulty, DifficultyConfig> = {
     label: 'Normal',
     shortLabel: 'Normal',
     gridHint: '9×9 · nivel mediu',
-    baseScore: 250,
+    pointsPerLetter: 6,
+    typicalLetters: 66,
     penalties: {
-      checkChar: 4,
-      checkWord: 10,
-      checkAll: 30,
-      revealWord: 45,
+      checkWrongPerLetter: 3,
+      revealPerLetter: 6,
     },
   },
   hard: {
@@ -48,18 +49,45 @@ export const DIFFICULTY_CONFIG: Record<Difficulty, DifficultyConfig> = {
     label: 'Greu',
     shortLabel: 'Greu',
     gridHint: '10×10 · vocabular bogat',
-    baseScore: 500,
+    pointsPerLetter: 8,
+    typicalLetters: 90,
     penalties: {
-      checkChar: 6,
-      checkWord: 18,
-      checkAll: 50,
-      revealWord: 80,
+      checkWrongPerLetter: 4,
+      revealPerLetter: 8,
     },
   },
 };
 
 export function isDifficulty(value: string | undefined): value is Difficulty {
   return value === 'easy' || value === 'normal' || value === 'hard';
+}
+
+export function computeMaxScore(
+  difficulty: Difficulty,
+  playableLetterCount?: number,
+): number {
+  const cfg = DIFFICULTY_CONFIG[difficulty];
+  const letters =
+    playableLetterCount && playableLetterCount > 0
+      ? playableLetterCount
+      : cfg.typicalLetters;
+  return letters * cfg.pointsPerLetter;
+}
+
+export function computeCheckWrongPenalty(
+  difficulty: Difficulty,
+  wrongLetterCount: number,
+): number {
+  if (wrongLetterCount <= 0) return 0;
+  return wrongLetterCount * DIFFICULTY_CONFIG[difficulty].penalties.checkWrongPerLetter;
+}
+
+export function computeRevealPenalty(
+  difficulty: Difficulty,
+  revealedLetterCount: number,
+): number {
+  if (revealedLetterCount <= 0) return 0;
+  return revealedLetterCount * DIFFICULTY_CONFIG[difficulty].penalties.revealPerLetter;
 }
 
 export function subtractPenalty(currentScore: number, penalty: number): number {

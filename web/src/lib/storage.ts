@@ -1,5 +1,5 @@
 import type { Difficulty, SavedPuzzleState, UserPreferences } from '../types/puzzle';
-import { DIFFICULTY_CONFIG } from './scoring';
+import { computeMaxScore } from './scoring';
 
 const PUZZLE_PREFIX = 'rebusache:puzzle:';
 const PREFS_KEY = 'rebusache:prefs';
@@ -11,8 +11,9 @@ function storageKey(date: string, difficulty: Difficulty): string {
 export function createInitialPuzzleState(
   date: string,
   difficulty: Difficulty,
+  playableLetterCount?: number,
 ): SavedPuzzleState {
-  const maxScore = DIFFICULTY_CONFIG[difficulty].baseScore;
+  const maxScore = computeMaxScore(difficulty, playableLetterCount);
   return {
     date,
     difficulty,

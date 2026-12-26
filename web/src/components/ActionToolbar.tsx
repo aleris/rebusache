@@ -1,15 +1,32 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Check, Eraser, Eye, Pencil } from 'lucide-react';
 import type { Difficulty } from '../types/puzzle';
 import { DIFFICULTY_CONFIG } from '../lib/scoring';
-import { RO_DIACRITICS } from '../lib/romanian';
+import { PopupMenu } from './PopupMenu';
+
+export type PuzzleMenuId = 'nav' | 'check' | 'reveal' | 'clear' | null;
+
+const DIACRITIC_KEYS: ReadonlyArray<{ ch: string; key: string }> = [
+  { ch: 'Ă', key: 'A' },
+  { ch: 'Â', key: 'Q' },
+  { ch: 'Î', key: 'I' },
+  { ch: 'Ș', key: 'S' },
+  { ch: 'Ț', key: 'T' },
+];
 
 interface ActionToolbarProps {
   difficulty: Difficulty;
   draftMode: boolean;
+  openMenu: PuzzleMenuId;
+  canRevealChar: boolean;
+  activeWordRevealCount: number;
+  onToggleMenu: (menu: Exclude<PuzzleMenuId, null>) => void;
+  onCloseMenu: () => void;
+  onDismissMenu: () => void;
   onCheckChar: () => void;
   onCheckWord: () => void;
   onCheckAll: () => void;
+  onRevealChar: () => void;
   onRevealWord: () => void;
   onToggleDraft: () => void;
   onClearWord: () => void;
@@ -17,192 +34,250 @@ interface ActionToolbarProps {
   onInsertDiacritic: (ch: string) => void;
 }
 
-type OpenMenu = 'check' | 'clear' | null;
-
 export const ActionToolbar: React.FC<ActionToolbarProps> = ({
   difficulty,
   draftMode,
+  openMenu,
+  canRevealChar,
+  activeWordRevealCount,
+  onToggleMenu,
+  onCloseMenu,
+  onDismissMenu,
   onCheckChar,
   onCheckWord,
   onCheckAll,
+  onRevealChar,
   onRevealWord,
   onToggleDraft,
   onClearWord,
   onClearAll,
   onInsertDiacritic,
 }) => {
-  const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
-  const barRef = useRef<HTMLDivElement>(null);
   const penalties = DIFFICULTY_CONFIG[difficulty].penalties;
 
   useEffect(() => {
-    if (!openMenu) {
+    if (openMenu !== 'clear') {
       setConfirmClearAll(false);
-      return;
     }
-    const handleOutside = (e: MouseEvent) => {
-      if (barRef.current && !barRef.current.contains(e.target as Node)) {
-        setOpenMenu(null);
-      }
-    };
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpenMenu(null);
-    };
-    document.addEventListener('mousedown', handleOutside);
-    document.addEventListener('keydown', handleEsc);
-    return () => {
-      document.removeEventListener('mousedown', handleOutside);
-      document.removeEventListener('keydown', handleEsc);
-    };
   }, [openMenu]);
 
+  const charRevealCost = canRevealChar ? penalties.revealPerLetter : 0;
+  const wordRevealCost = activeWordRevealCount * penalties.revealPerLetter;
+
   return (
-    <div className="controls-bar" ref={barRef}>
-      {/* Check menu */}
-      <div className="action-group">
-        <button
-          type="button"
-          className={`tool-btn ${openMenu === 'check' ? 'active' : ''}`}
-          aria-expanded={openMenu === 'check'}
-          onClick={() => setOpenMenu((m) => (m === 'check' ? null : 'check'))}
-        >
-          <Check size={14} strokeWidth={2.2} />
-          <span>Verifică</span>
-        </button>
-        {openMenu === 'check' && (
-          <div className="tool-popover" role="menu">
-            <button
-              type="button"
-              className="popover-item"
-              role="menuitem"
-              onClick={() => {
-                onCheckChar();
-                setOpenMenu(null);
-              }}
-            >
-              <span>Litera curentă</span>
-              <span className="popover-penalty">-{penalties.checkChar} pct</span>
-            </button>
-            <button
-              type="button"
-              className="popover-item"
-              role="menuitem"
-              onClick={() => {
-                onCheckWord();
-                setOpenMenu(null);
-              }}
-            >
-              <span>Cuvântul curent</span>
-              <span className="popover-penalty">-{penalties.checkWord} pct</span>
-            </button>
-            <button
-              type="button"
-              className="popover-item"
-              role="menuitem"
-              onClick={() => {
-                onCheckAll();
-                setOpenMenu(null);
-              }}
-            >
-              <span>Tot careul</span>
-              <span className="popover-penalty">-{penalties.checkAll} pct</span>
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* Reveal Word */}
-      <button
-        type="button"
-        className="tool-btn"
-        title={`Dezvăluie cuvântul curent (-${penalties.revealWord} pct)`}
-        onClick={() => {
-          setOpenMenu(null);
-          onRevealWord();
-        }}
-      >
-        <Eye size={14} strokeWidth={2} />
-        <span>Dezvăluie (-{penalties.revealWord})</span>
-      </button>
-
-      {/* Draft toggle / mark */}
-      <button
-        type="button"
-        className={`tool-btn ${draftMode ? 'active' : ''}`}
-        aria-pressed={draftMode}
-        title="Marchează litera curentă ca ciornă sau scrie în mod ciornă (tasta .)"
-        onClick={() => {
-          setOpenMenu(null);
-          onToggleDraft();
-        }}
-      >
-        <Pencil size={13} strokeWidth={2} />
-        <span>Ciornă</span>
-      </button>
-
-      {/* Clear menu */}
-      <div className="action-group">
-        <button
-          type="button"
-          className={`tool-btn danger ${openMenu === 'clear' ? 'active' : ''}`}
-          aria-expanded={openMenu === 'clear'}
-          onClick={() => setOpenMenu((m) => (m === 'clear' ? null : 'clear'))}
-        >
-          <Eraser size={14} strokeWidth={2} />
-          <span>Șterge</span>
-        </button>
-        {openMenu === 'clear' && (
-          <div className="tool-popover" role="menu">
-            <button
-              type="button"
-              className="popover-item"
-              role="menuitem"
-              onClick={() => {
-                onClearWord();
-                setOpenMenu(null);
-              }}
-            >
-              <span>Cuvântul curent</span>
-            </button>
-            {!confirmClearAll ? (
+    <div className="controls-bar">
+      <div className="controls-actions">
+        {/* Check menu */}
+        <div className="action-group" data-menu-root>
+          <button
+            type="button"
+            className={`news-btn ${openMenu === 'check' ? 'active' : ''}`}
+            aria-expanded={openMenu === 'check'}
+            aria-haspopup="menu"
+            onClick={() => onToggleMenu('check')}
+          >
+            <Check size={13} strokeWidth={2.3} />
+            <span>Verifică</span>
+            <span className="menu-dots" aria-hidden="true">
+              ···
+            </span>
+            <kbd className="btn-kbd">Alt+V</kbd>
+          </button>
+          {openMenu === 'check' && (
+            <PopupMenu ariaLabel="Meniu verificare" onDismiss={onDismissMenu}>
+              <div className="popover-note">
+                Doar literele greșite scad −{penalties.checkWrongPerLetter} pct
+              </div>
               <button
                 type="button"
-                className="popover-item danger"
+                className="popover-item"
                 role="menuitem"
-                onClick={() => setConfirmClearAll(true)}
+                onClick={() => {
+                  onCheckChar();
+                  onCloseMenu();
+                }}
+              >
+                <span>Litera curentă</span>
+                <kbd className="btn-kbd">Alt+L</kbd>
+              </button>
+              <button
+                type="button"
+                className="popover-item"
+                role="menuitem"
+                onClick={() => {
+                  onCheckWord();
+                  onCloseMenu();
+                }}
+              >
+                <span>Cuvântul curent</span>
+                <kbd className="btn-kbd">Alt+C</kbd>
+              </button>
+              <button
+                type="button"
+                className="popover-item"
+                role="menuitem"
+                onClick={() => {
+                  onCheckAll();
+                  onCloseMenu();
+                }}
               >
                 <span>Tot careul</span>
+                <kbd className="btn-kbd">⇧Alt+V</kbd>
               </button>
-            ) : (
+            </PopupMenu>
+          )}
+        </div>
+
+        {/* Reveal menu (letter or word) */}
+        <div className="action-group" data-menu-root>
+          <button
+            type="button"
+            className={`news-btn ${openMenu === 'reveal' ? 'active' : ''}`}
+            aria-expanded={openMenu === 'reveal'}
+            aria-haspopup="menu"
+            onClick={() => onToggleMenu('reveal')}
+          >
+            <Eye size={13} strokeWidth={2.1} />
+            <span>Dezvăluie</span>
+            <span className="menu-dots" aria-hidden="true">
+              ···
+            </span>
+            <kbd className="btn-kbd">Alt+D</kbd>
+          </button>
+          {openMenu === 'reveal' && (
+            <PopupMenu ariaLabel="Meniu dezvăluire" onDismiss={onDismissMenu}>
+              <div className="popover-note">
+                −{penalties.revealPerLetter} pct pentru fiecare literă dezvăluită
+              </div>
+              <button
+                type="button"
+                className="popover-item"
+                role="menuitem"
+                onClick={() => {
+                  onRevealChar();
+                  onCloseMenu();
+                }}
+              >
+                <span className="popover-item-label">
+                  <span>Litera curentă</span>
+                  <span className="popover-penalty">
+                    {charRevealCost > 0 ? `−${charRevealCost} pct` : '0 pct'}
+                  </span>
+                </span>
+                <kbd className="btn-kbd">⇧Alt+L</kbd>
+              </button>
+              <button
+                type="button"
+                className="popover-item"
+                role="menuitem"
+                onClick={() => {
+                  onRevealWord();
+                  onCloseMenu();
+                }}
+              >
+                <span className="popover-item-label">
+                  <span>Cuvântul curent</span>
+                  <span className="popover-penalty">
+                    {wordRevealCost > 0
+                      ? `−${wordRevealCost} pct (${activeWordRevealCount} lit.)`
+                      : '0 pct'}
+                  </span>
+                </span>
+                <kbd className="btn-kbd">⇧Alt+C</kbd>
+              </button>
+            </PopupMenu>
+          )}
+        </div>
+
+        {/* Draft toggle / mark */}
+        <button
+          type="button"
+          className={`news-btn ${draftMode ? 'active' : ''}`}
+          aria-pressed={draftMode}
+          title="Marchează litera curentă ca ciornă sau scrie în mod ciornă (tasta .)"
+          onClick={() => {
+            onCloseMenu();
+            onToggleDraft();
+          }}
+        >
+          <Pencil size={12.5} strokeWidth={2.1} />
+          <span>Ciornă</span>
+          <kbd className="btn-kbd">.</kbd>
+        </button>
+
+        {/* Clear menu */}
+        <div className="action-group" data-menu-root>
+          <button
+            type="button"
+            className={`news-btn danger ${openMenu === 'clear' ? 'active' : ''}`}
+            aria-expanded={openMenu === 'clear'}
+            aria-haspopup="menu"
+            onClick={() => onToggleMenu('clear')}
+          >
+            <Eraser size={13} strokeWidth={2.1} />
+            <span>Golește</span>
+            <span className="menu-dots" aria-hidden="true">
+              ···
+            </span>
+            <kbd className="btn-kbd">Alt+G</kbd>
+          </button>
+          {openMenu === 'clear' && (
+            <PopupMenu ariaLabel="Meniu golire" onDismiss={onDismissMenu}>
+              <button
+                type="button"
+                className="popover-item"
+                role="menuitem"
+                onClick={() => {
+                  onClearWord();
+                  onCloseMenu();
+                }}
+              >
+                <span>Cuvântul curent</span>
+                <kbd className="btn-kbd">Alt+⌫</kbd>
+              </button>
               <button
                 type="button"
                 className="popover-item danger"
                 role="menuitem"
                 onClick={() => {
-                  onClearAll();
-                  setOpenMenu(null);
-                  setConfirmClearAll(false);
+                  if (!confirmClearAll) {
+                    setConfirmClearAll(true);
+                  } else {
+                    onClearAll();
+                    onCloseMenu();
+                    setConfirmClearAll(false);
+                  }
                 }}
               >
-                <span>Confirmă ștergerea totală</span>
+                <span>
+                  {confirmClearAll ? 'Confirmă golirea' : 'Tot careul'}
+                </span>
+                <kbd className="btn-kbd">⇧Alt+⌫</kbd>
               </button>
-            )}
-          </div>
-        )}
+            </PopupMenu>
+          )}
+        </div>
       </div>
 
       {/* Romanian diacritics quick-insert */}
       <div className="diacritics-strip" aria-label="Diacritice românești">
-        {RO_DIACRITICS.map((ch) => (
+        <span className="diacritics-prefix" aria-hidden="true">
+          <kbd className="btn-kbd">Alt</kbd>+
+        </span>
+        {DIACRITIC_KEYS.map(({ ch, key }) => (
           <button
             key={ch}
             type="button"
             className="diacritic-key"
+            title={`Inserează ${ch} (Alt+${key})`}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => onInsertDiacritic(ch)}
           >
-            {ch}
+            <span className="diacritic-char">{ch}</span>
+            <span className="diacritic-hint" aria-hidden="true">
+              {key}
+            </span>
           </button>
         ))}
       </div>

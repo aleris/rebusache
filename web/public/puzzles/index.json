@@ -6,19 +6,22 @@
         "file": "puzzles/2026-12-26/easy.json",
         "width": 6,
         "height": 6,
-        "wordCount": 12
+        "wordCount": 12,
+        "letterCount": 28
       },
       "normal": {
         "file": "puzzles/2026-12-26/normal.json",
         "width": 9,
         "height": 9,
-        "wordCount": 26
+        "wordCount": 26,
+        "letterCount": 66
       },
       "hard": {
         "file": "puzzles/2026-12-26/hard.json",
         "width": 10,
         "height": 10,
-        "wordCount": 34
+        "wordCount": 34,
+        "letterCount": 90
       }
     }
   }

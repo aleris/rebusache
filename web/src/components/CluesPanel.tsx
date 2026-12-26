@@ -25,11 +25,18 @@ export const CluesPanel: React.FC<CluesPanelProps> = ({
     });
   }, [activeWordKey]);
 
-  const renderList = (words: IndexedWord[], title: string, arrow: string) => (
-    <section className="clues-section" aria-label={title}>
+  const renderColumn = (
+    words: IndexedWord[],
+    title: string,
+    arrow: string,
+    extraClass: string,
+  ) => (
+    <section className={`clues-col ${extraClass}`} aria-label={title}>
       <h2 className="clues-heading">
         <span>{title}</span>
-        <span aria-hidden="true">{arrow}</span>
+        <span className="clues-heading-arrow" aria-hidden="true">
+          {arrow}
+        </span>
       </h2>
       <ul className="clues-list">
         {words.map((word) => {
@@ -56,11 +63,9 @@ export const CluesPanel: React.FC<CluesPanelProps> = ({
   );
 
   return (
-    <aside className="clues-panel" aria-label="Definiții">
-      <div className="clues-scroll">
-        {renderList(model.acrossWords, 'Orizontal', '→')}
-        {renderList(model.downWords, 'Vertical', '↓')}
-      </div>
+    <aside className="clues-columns" aria-label="Definiții">
+      {renderColumn(model.acrossWords, 'Orizontal', '→', 'clues-col-across')}
+      {renderColumn(model.downWords, 'Vertical', '↓', 'clues-col-down')}
     </aside>
   );
 };

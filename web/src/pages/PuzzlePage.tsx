@@ -1,10 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   CalendarDays,
+  Check,
   ChevronLeft,
   ChevronRight,
+  Compass,
   HelpCircle,
+  Home,
   X,
 } from 'lucide-react';
 import type {
@@ -35,6 +38,9 @@ import {
   formatRoDateShort,
 } from '../lib/romanian';
 import {
+  computeCheckWrongPenalty,
+  computeMaxScore,
+  computeRevealPenalty,
   DIFFICULTIES,
   DIFFICULTY_CONFIG,
   isDifficulty,
@@ -42,6 +48,7 @@ import {
 } from '../lib/scoring';
 import {
   createInitialPuzzleState,
+  getAllSavedPuzzles,
   loadPreferences,
   loadPuzzleState,
   savePreferences,
@@ -49,7 +56,8 @@ import {
 } from '../lib/storage';
 import { CrosswordGrid } from '../components/CrosswordGrid';
 import { CluesPanel } from '../components/CluesPanel';
-import { ActionToolbar } from '../components/ActionToolbar';
+import { ActionToolbar, type PuzzleMenuId } from '../components/ActionToolbar';
+import { PopupMenu } from '../components/PopupMenu';
 
 interface ToastState {
   text: string;
@@ -57,6 +65,7 @@ interface ToastState {
 }
 
 export const PuzzlePage: React.FC = () => {
+  const navigate = useNavigate();
   const params = useParams<{ date: string; difficulty: string }>();
   const dateParam = params.date ?? '';
   const difficulty: Difficulty = isDifficulty(params.difficulty)
@@ -73,6 +82,7 @@ export const PuzzlePage: React.FC = () => {
   const [direction, setDirection] = useState<Direction>('across');
   const [draftMode, setDraftMode] = useState<boolean>(false);
   const [focusTrigger, setFocusTrigger] = useState<number>(0);
+  const [openMenu, setOpenMenu] = useState<PuzzleMenuId>(null);
   const [showHelp, setShowHelp] = useState<boolean>(false);
   const [toast, setToast] = useState<ToastState | null>(null);
 
@@ -105,6 +115,7 @@ export const PuzzlePage: React.FC = () => {
     setLoading(true);
     setError(null);
     setToast(null);
+    setOpenMenu(null);
 
     const load = async () => {
       try {
@@ -113,11 +124,35 @@ export const PuzzlePage: React.FC = () => {
         const data = await fetchPuzzle(targetDate, difficulty);
         if (!active) return;
 
-        const existing =
-          loadPuzzleState(targetDate, difficulty) ??
-          createInitialPuzzleState(targetDate, difficulty);
-
         const model = buildGridModel(data);
+        const expectedMaxScore = computeMaxScore(
+          difficulty,
+          model.playableCellCount,
+        );
+
+        let existing =
+          loadPuzzleState(targetDate, difficulty) ??
+          createInitialPuzzleState(
+            targetDate,
+            difficulty,
+            model.playableCellCount,
+          );
+
+        // Migrate untouched older saves to the letter-based max score
+        if (
+          existing.status === 'in_progress' &&
+          existing.checksUsed === 0 &&
+          existing.revealsUsed === 0 &&
+          existing.maxScore !== expectedMaxScore
+        ) {
+          existing = {
+            ...existing,
+            score: expectedMaxScore,
+            maxScore: expectedMaxScore,
+          };
+          savePuzzleState(existing);
+        }
+
         const firstWord = model.acrossWords[0] ?? model.downWords[0];
         const initialCoord = firstWord
           ? findEntryLandingCell(firstWord, existing.cells)
@@ -240,14 +275,48 @@ export const PuzzlePage: React.FC = () => {
     setFocusTrigger((n) => n + 1);
   }, []);
 
+  // Close open menu when clicking outside any [data-menu-root]
+  useEffect(() => {
+    if (!openMenu) return;
+    const handleOutside = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target?.closest('[data-menu-root]')) {
+        setOpenMenu(null);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [openMenu]);
+
+  const handleToggleMenu = useCallback(
+    (menu: Exclude<PuzzleMenuId, null>) => {
+      if (openMenu === menu) {
+        setOpenMenu(null);
+        refocusGrid();
+      } else {
+        setOpenMenu(menu);
+      }
+    },
+    [openMenu, refocusGrid],
+  );
+
+  const handleCloseMenu = useCallback(() => {
+    setOpenMenu(null);
+  }, []);
+
+  const handleDismissMenu = useCallback(() => {
+    setOpenMenu(null);
+    refocusGrid();
+  }, [refocusGrid]);
+
   const handleSelectCell = useCallback(
     (coord: CellCoord) => {
       if (!model) return;
       const cell = model.cells[coord.row]?.[coord.col];
       if (!cell || cell.isBlock) return;
+      setOpenMenu(null);
 
       if (activeCell.row === coord.row && activeCell.col === coord.col) {
-        // Clicking the active cell toggles writing direction
         if (direction === 'across' && cell.downWordKey) {
           setDirection('down');
         } else if (direction === 'down' && cell.acrossWordKey) {
@@ -289,7 +358,6 @@ export const PuzzlePage: React.FC = () => {
       const isHorizontalKey = key === 'ArrowLeft' || key === 'ArrowRight';
       const targetDir: Direction = isHorizontalKey ? 'across' : 'down';
 
-      // Pressing an arrow perpendicular to current direction switches writing direction first
       if (targetDir !== direction) {
         const hasTargetWord =
           targetDir === 'across'
@@ -342,7 +410,6 @@ export const PuzzlePage: React.FC = () => {
           findAdvanceCell(model, activeCell, direction, nextCells),
         );
       } else {
-        // Locked (revealed/verified) cell: skip right over it smoothly
         setActiveCell(
           findAdvanceCell(model, activeCell, direction, savedState.cells),
         );
@@ -356,7 +423,6 @@ export const PuzzlePage: React.FC = () => {
     const key = cellKey(activeCell.row, activeCell.col);
     const current = savedState.cells[key];
 
-    // Erase current cell (if editable & filled) and move to previous cell
     if (current?.value && !isCellLocked(current)) {
       updateState(
         (prev) => {
@@ -371,7 +437,6 @@ export const PuzzlePage: React.FC = () => {
       return;
     }
 
-    // Current cell is empty or locked: step back and erase previous if editable
     const prevCoord = findRetreatCell(model, activeCell, direction);
     if (!prevCoord) return;
     setActiveCell(prevCoord);
@@ -408,6 +473,7 @@ export const PuzzlePage: React.FC = () => {
   const handleSelectWord = useCallback(
     (word: IndexedWord) => {
       if (!savedState) return;
+      setOpenMenu(null);
       setDirection(word.direction);
       setActiveCell(findEntryLandingCell(word, savedState.cells));
       refocusGrid();
@@ -443,7 +509,7 @@ export const PuzzlePage: React.FC = () => {
     [activeWord],
   );
 
-  // ---------- Puzzle Actions ----------
+  // ---------- Puzzle Actions (Letter-Based Scoring) ----------
   const handleToggleDraft = useCallback(() => {
     if (!savedState) return;
     const key = cellKey(activeCell.row, activeCell.col);
@@ -484,9 +550,14 @@ export const PuzzlePage: React.FC = () => {
       refocusGrid();
       return;
     }
+    if (saved.status === 'wrong') {
+      showToast('Litera este deja marcată ca greșită.', 'warn');
+      refocusGrid();
+      return;
+    }
 
     const ok = charsMatch(saved.value, cell.answer);
-    const penalty = DIFFICULTY_CONFIG[difficulty].penalties.checkChar;
+    const penalty = ok ? 0 : computeCheckWrongPenalty(difficulty, 1);
 
     updateState((prev) => ({
       ...prev,
@@ -502,7 +573,7 @@ export const PuzzlePage: React.FC = () => {
     }));
 
     showToast(
-      ok ? `Literă corectă (-${penalty} pct)` : `Literă greșită (-${penalty} pct)`,
+      ok ? 'Literă corectă!' : `Literă greșită (−${penalty} pct)`,
       ok ? 'ok' : 'warn',
     );
     refocusGrid();
@@ -512,7 +583,7 @@ export const PuzzlePage: React.FC = () => {
     if (!model || !savedState || !activeWord) return;
     const checkable = activeWord.cells.filter((coord) => {
       const s = savedState.cells[cellKey(coord.row, coord.col)];
-      return Boolean(s?.value) && !isCellLocked(s);
+      return Boolean(s?.value) && !isCellLocked(s) && s?.status !== 'wrong';
     });
 
     if (checkable.length === 0) {
@@ -521,8 +592,17 @@ export const PuzzlePage: React.FC = () => {
       return;
     }
 
-    const penalty = DIFFICULTY_CONFIG[difficulty].penalties.checkWord;
     let wrongCount = 0;
+    for (const coord of checkable) {
+      const key = cellKey(coord.row, coord.col);
+      const answer = model.cells[coord.row][coord.col].answer;
+      const current = savedState.cells[key];
+      if (current?.value && !charsMatch(current.value, answer)) {
+        wrongCount++;
+      }
+    }
+
+    const penalty = computeCheckWrongPenalty(difficulty, wrongCount);
 
     updateState((prev) => {
       const nextCells = { ...prev.cells };
@@ -532,7 +612,6 @@ export const PuzzlePage: React.FC = () => {
         const current = nextCells[key];
         if (!current?.value) continue;
         const ok = charsMatch(current.value, answer);
-        if (!ok) wrongCount++;
         nextCells[key] = {
           value: ok ? answer : current.value,
           status: ok ? 'correct' : 'wrong',
@@ -548,8 +627,8 @@ export const PuzzlePage: React.FC = () => {
 
     showToast(
       wrongCount === 0
-        ? `Toate literele verificate sunt corecte (-${penalty} pct)`
-        : `${wrongCount} ${wrongCount === 1 ? 'literă greșită' : 'litere greșite'} (-${penalty} pct)`,
+        ? 'Toate literele verificate sunt corecte!'
+        : `${wrongCount} ${wrongCount === 1 ? 'literă greșită' : 'litere greșite'} (−${penalty} pct)`,
       wrongCount === 0 ? 'ok' : 'warn',
     );
     refocusGrid();
@@ -557,7 +636,7 @@ export const PuzzlePage: React.FC = () => {
 
   const handleCheckAll = useCallback(() => {
     if (!model || !savedState) return;
-    let checkableCount = 0;
+    const checkable: CellCoord[] = [];
     let wrongCount = 0;
 
     for (let r = 0; r < model.height; r++) {
@@ -565,35 +644,34 @@ export const PuzzlePage: React.FC = () => {
         const cell = model.cells[r][c];
         if (cell.isBlock) continue;
         const s = savedState.cells[cell.key];
-        if (s?.value && !isCellLocked(s)) {
-          checkableCount++;
+        if (s?.value && !isCellLocked(s) && s.status !== 'wrong') {
+          checkable.push({ row: r, col: c });
+          if (!charsMatch(s.value, cell.answer)) {
+            wrongCount++;
+          }
         }
       }
     }
 
-    if (checkableCount === 0) {
+    if (checkable.length === 0) {
       showToast('Nu există litere neverificate pe careu.');
       refocusGrid();
       return;
     }
 
-    const penalty = DIFFICULTY_CONFIG[difficulty].penalties.checkAll;
+    const penalty = computeCheckWrongPenalty(difficulty, wrongCount);
 
     updateState((prev) => {
       const nextCells = { ...prev.cells };
-      for (let r = 0; r < model.height; r++) {
-        for (let c = 0; c < model.width; c++) {
-          const cell = model.cells[r][c];
-          if (cell.isBlock) continue;
-          const current = nextCells[cell.key];
-          if (!current?.value || isCellLocked(current)) continue;
-          const ok = charsMatch(current.value, cell.answer);
-          if (!ok) wrongCount++;
-          nextCells[cell.key] = {
-            value: ok ? cell.answer : current.value,
-            status: ok ? 'correct' : 'wrong',
-          };
-        }
+      for (const coord of checkable) {
+        const cell = model.cells[coord.row][coord.col];
+        const current = nextCells[cell.key];
+        if (!current?.value || isCellLocked(current)) continue;
+        const ok = charsMatch(current.value, cell.answer);
+        nextCells[cell.key] = {
+          value: ok ? cell.answer : current.value,
+          status: ok ? 'correct' : 'wrong',
+        };
       }
       return {
         ...prev,
@@ -605,48 +683,76 @@ export const PuzzlePage: React.FC = () => {
 
     showToast(
       wrongCount === 0
-        ? `Careul verificat: nicio greșeală (-${penalty} pct)`
-        : `${wrongCount} ${wrongCount === 1 ? 'literă greșită' : 'litere greșite'} pe careu (-${penalty} pct)`,
+        ? 'Careul verificat: nicio greșeală!'
+        : `${wrongCount} ${wrongCount === 1 ? 'literă greșită' : 'litere greșite'} pe careu (−${penalty} pct)`,
       wrongCount === 0 ? 'ok' : 'warn',
     );
     refocusGrid();
   }, [difficulty, model, refocusGrid, savedState, showToast, updateState]);
 
+  const handleRevealChar = useCallback(() => {
+    if (!model || !savedState) return;
+    const cell = model.cells[activeCell.row]?.[activeCell.col];
+    if (!cell || cell.isBlock) return;
+    const existing = savedState.cells[cell.key];
+
+    if (isCellLocked(existing)) {
+      showToast('Litera este deja confirmată sau dezvăluită.', 'ok');
+      refocusGrid();
+      return;
+    }
+
+    const penalty = computeRevealPenalty(difficulty, 1);
+
+    updateState((prev) => ({
+      ...prev,
+      score: subtractPenalty(prev.score, penalty),
+      revealsUsed: prev.revealsUsed + 1,
+      cells: {
+        ...prev.cells,
+        [cell.key]: {
+          value: cell.answer,
+          status: 'revealed',
+        },
+      },
+    }));
+
+    showToast(`Literă dezvăluită (−${penalty} pct)`);
+    refocusGrid();
+  }, [activeCell, difficulty, model, refocusGrid, savedState, showToast, updateState]);
+
   const handleRevealWord = useCallback(() => {
     if (!model || !savedState || !activeWord) return;
 
-    const alreadyDone = activeWord.cells.every((coord) => {
+    const toReveal = activeWord.cells.filter((coord) => {
       const s = savedState.cells[cellKey(coord.row, coord.col)];
-      return isCellLocked(s);
+      return !isCellLocked(s);
     });
 
-    if (alreadyDone) {
+    if (toReveal.length === 0) {
       showToast('Cuvântul este deja complet verificat sau dezvăluit.', 'ok');
       refocusGrid();
       return;
     }
 
-    const alreadyCharged = savedState.revealedWords.includes(activeWord.key);
-    const penalty = alreadyCharged
-      ? 0
-      : DIFFICULTY_CONFIG[difficulty].penalties.revealWord;
+    const penalty = computeRevealPenalty(difficulty, toReveal.length);
 
     updateState((prev) => {
       const nextCells = { ...prev.cells };
-      for (const coord of activeWord.cells) {
+      for (const coord of toReveal) {
         const key = cellKey(coord.row, coord.col);
         const answer = model.cells[coord.row][coord.col].answer;
-        const existing = nextCells[key];
         nextCells[key] = {
           value: answer,
-          status: existing?.status === 'correct' ? 'correct' : 'revealed',
+          status: 'revealed',
         };
       }
+      const hasWord = prev.revealedWords.includes(activeWord.key);
       return {
         ...prev,
         score: subtractPenalty(prev.score, penalty),
-        revealsUsed: alreadyCharged ? prev.revealsUsed : prev.revealsUsed + 1,
-        revealedWords: alreadyCharged
+        revealsUsed: prev.revealsUsed + toReveal.length,
+        revealedWords: hasWord
           ? prev.revealedWords
           : [...prev.revealedWords, activeWord.key],
         cells: nextCells,
@@ -654,9 +760,9 @@ export const PuzzlePage: React.FC = () => {
     });
 
     showToast(
-      penalty > 0
-        ? `Cuvânt dezvăluit (-${penalty} pct)`
-        : 'Cuvânt dezvăluit',
+      `Cuvânt dezvăluit: ${toReveal.length} ${
+        toReveal.length === 1 ? 'literă' : 'litere'
+      } (−${penalty} pct)`,
     );
     refocusGrid();
   }, [activeWord, difficulty, model, refocusGrid, savedState, showToast, updateState]);
@@ -686,7 +792,6 @@ export const PuzzlePage: React.FC = () => {
     updateState(
       (prev) => {
         const nextCells: Record<string, SavedCell> = {};
-        // Keep revealed cells so score penalties stay consistent
         for (const [key, cell] of Object.entries(prev.cells)) {
           if (cell.status === 'revealed') {
             nextCells[key] = cell;
@@ -710,63 +815,188 @@ export const PuzzlePage: React.FC = () => {
     refocusGrid();
   }, [model, refocusGrid, savedState, showToast, updateState]);
 
-  const handleShortcutAction = useCallback(
-    (
-      action:
-        | 'checkChar'
-        | 'checkWord'
-        | 'checkAll'
-        | 'revealWord'
-        | 'clearWord'
-        | 'clearAll'
-        | 'help',
-    ) => {
-      switch (action) {
-        case 'checkChar':
-          handleCheckChar();
-          break;
-        case 'checkWord':
-          handleCheckWord();
-          break;
-        case 'checkAll':
-          handleCheckAll();
-          break;
-        case 'revealWord':
-          handleRevealWord();
-          break;
-        case 'clearWord':
-          handleClearWord();
-          break;
-        case 'clearAll':
-          handleClearAll();
-          break;
-        case 'help':
-          setShowHelp((v) => !v);
-          break;
-      }
-    },
-    [
-      handleCheckAll,
-      handleCheckChar,
-      handleCheckWord,
-      handleClearAll,
-      handleClearWord,
-      handleRevealWord,
-    ],
-  );
-
-  // Close help modal on Escape
+  // Global keyboard shortcuts for menus, actions, and navigation
   useEffect(() => {
-    if (!showHelp) return;
-    const onKey = (e: KeyboardEvent) => {
+    const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (showHelp) {
+          setShowHelp(false);
+          refocusGrid();
+          return;
+        }
+        if (openMenu) {
+          setOpenMenu(null);
+          refocusGrid();
+          return;
+        }
+      }
+
+      if (!e.altKey && !e.ctrlKey && !e.metaKey && e.key === '?') {
+        e.preventDefault();
+        setOpenMenu(null);
+        setShowHelp((v) => !v);
+        return;
+      }
+
+      if (
+        !e.defaultPrevented &&
+        !e.altKey &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !openMenu &&
+        !showHelp &&
+        e.key === '.'
+      ) {
+        e.preventDefault();
+        handleToggleDraft();
+        return;
+      }
+
+      if (!e.altKey || e.ctrlKey || e.metaKey) return;
+
+      const code = e.code;
+      const targetDate = resolvedDate || '2026-12-26';
+
+      // Navigare (Alt+N)
+      if (code === 'KeyN' && !e.shiftKey) {
+        e.preventDefault();
         setShowHelp(false);
-        refocusGrid();
+        handleToggleMenu('nav');
+        return;
+      }
+      // Verifică (Alt+V = meniu, Shift+Alt+V = tot careul)
+      if (code === 'KeyV') {
+        e.preventDefault();
+        setShowHelp(false);
+        if (e.shiftKey) {
+          setOpenMenu(null);
+          handleCheckAll();
+        } else {
+          handleToggleMenu('check');
+        }
+        return;
+      }
+      // Dezvăluie (Alt+D = meniu)
+      if (code === 'KeyD' && !e.shiftKey) {
+        e.preventDefault();
+        setShowHelp(false);
+        handleToggleMenu('reveal');
+        return;
+      }
+      // Golește (Alt+G = meniu)
+      if (code === 'KeyG' && !e.shiftKey) {
+        e.preventDefault();
+        setShowHelp(false);
+        handleToggleMenu('clear');
+        return;
+      }
+      // Golește cuvânt (Alt+⌫) / tot careul (Shift+Alt+⌫)
+      if (code === 'Backspace') {
+        e.preventDefault();
+        setOpenMenu(null);
+        if (e.shiftKey) {
+          handleClearAll();
+        } else {
+          handleClearWord();
+        }
+        return;
+      }
+      // Litera curentă: Alt+L = Verifică, Shift+Alt+L = Dezvăluie
+      if (code === 'KeyL') {
+        e.preventDefault();
+        setOpenMenu(null);
+        if (e.shiftKey) {
+          handleRevealChar();
+        } else {
+          handleCheckChar();
+        }
+        return;
+      }
+      // Cuvântul curent: Alt+C = Verifică, Shift+Alt+C = Dezvăluie
+      if (code === 'KeyC') {
+        e.preventDefault();
+        setOpenMenu(null);
+        if (e.shiftKey) {
+          handleRevealWord();
+        } else {
+          handleCheckWord();
+        }
+        return;
+      }
+      // Dificultăți (Alt+1/2/3)
+      if (code === 'Digit1' && !e.shiftKey) {
+        e.preventDefault();
+        setOpenMenu(null);
+        navigate(`/puzzle/${targetDate}/easy`);
+        return;
+      }
+      if (code === 'Digit2' && !e.shiftKey) {
+        e.preventDefault();
+        setOpenMenu(null);
+        navigate(`/puzzle/${targetDate}/normal`);
+        return;
+      }
+      if (code === 'Digit3' && !e.shiftKey) {
+        e.preventDefault();
+        setOpenMenu(null);
+        navigate(`/puzzle/${targetDate}/hard`);
+        return;
+      }
+      // Ediții & Istoric (Alt+E)
+      if (code === 'KeyE' && !e.shiftKey) {
+        e.preventDefault();
+        setOpenMenu(null);
+        navigate('/history');
+        return;
+      }
+      // Pagina principală (Alt+P)
+      if (code === 'KeyP' && !e.shiftKey) {
+        e.preventDefault();
+        setOpenMenu(null);
+        navigate('/', { state: { skipAutoRedirect: true } });
+        return;
       }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [refocusGrid, showHelp]);
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    handleCheckAll,
+    handleCheckChar,
+    handleCheckWord,
+    handleClearAll,
+    handleClearWord,
+    handleRevealChar,
+    handleRevealWord,
+    handleToggleDraft,
+    handleToggleMenu,
+    navigate,
+    openMenu,
+    refocusGrid,
+    resolvedDate,
+    showHelp,
+  ]);
+
+  const canRevealChar = useMemo(() => {
+    if (!model || !savedState) return false;
+    const cell = model.cells[activeCell.row]?.[activeCell.col];
+    if (!cell || cell.isBlock) return false;
+    return !isCellLocked(savedState.cells[cell.key]);
+  }, [activeCell, model, savedState]);
+
+  const activeWordRevealCount = useMemo(() => {
+    if (!activeWord || !savedState) return 0;
+    return activeWord.cells.filter((coord) => {
+      const s = savedState.cells[cellKey(coord.row, coord.col)];
+      return !isCellLocked(s);
+    }).length;
+  }, [activeWord, savedState]);
+
+  // Snapshot saved statuses for the Navigare menu when open
+  const savedAll = useMemo(
+    () => (openMenu === 'nav' ? getAllSavedPuzzles() : {}),
+    [openMenu],
+  );
 
   const nextDifficulty: Difficulty | null =
     difficulty === 'easy'
@@ -775,277 +1005,395 @@ export const PuzzlePage: React.FC = () => {
         ? 'hard'
         : null;
 
+  const penalties = DIFFICULTY_CONFIG[difficulty].penalties;
+
   return (
-    <div className="puzzle-page">
-      <header className="topbar">
-        <div className="topbar-left">
-          <Link
-            to="/"
-            state={{ skipAutoRedirect: true }}
-            className="brand-link"
-            title="Acasă"
-          >
-            <span className="brand-mark" aria-hidden="true">
-              <span />
-              <span className="blk" />
-              <span className="blk" />
-              <span />
+    <div className="broadsheet-shell puzzle-shell">
+      <div className="broadsheet-paper puzzle-sheet">
+        <header className="puzzle-masthead">
+          <div className="puzzle-masthead-left">
+            <Link
+              to="/"
+              state={{ skipAutoRedirect: true }}
+              className="puzzle-brand-link"
+              title="Pagina principală (Alt+P)"
+            >
+              Rebusache
+            </Link>
+            <span className="puzzle-edition-meta">
+              {resolvedDate && <span>{formatRoDateShort(resolvedDate)}</span>}
+              <span className="meta-dot" aria-hidden="true">
+                ·
+              </span>
+              <span className="puzzle-edition-diff">
+                {DIFFICULTY_CONFIG[difficulty].label}
+              </span>
             </span>
-            <span className="brand-text">Rebusache</span>
-          </Link>
-          {resolvedDate && (
-            <span className="date-chip">{formatRoDateShort(resolvedDate)}</span>
-          )}
-        </div>
-
-        <nav className="topbar-center" aria-label="Nivel dificultate">
-          <div className="diff-tabs">
-            {DIFFICULTIES.map((diff) => (
-              <Link
-                key={diff}
-                to={`/puzzle/${resolvedDate || '2026-12-26'}/${diff}`}
-                className={`diff-tab ${diff === difficulty ? 'active' : ''}`}
-              >
-                {DIFFICULTY_CONFIG[diff].shortLabel}
-              </Link>
-            ))}
           </div>
-        </nav>
 
-        <div className="topbar-right">
-          {savedState && (
-            <div className="score-pill" title="Punctaj curent">
-              <span>{savedState.score}</span>
-              <span className="score-unit">pct</span>
-            </div>
-          )}
-          <Link
-            to="/history"
-            className="icon-btn icon-only"
-            title="Istoric & Calendar"
-            aria-label="Istoric & Calendar"
-          >
-            <CalendarDays size={15} />
-          </Link>
-          <button
-            type="button"
-            className={`icon-btn icon-only ${showHelp ? 'active' : ''}`}
-            title="Scurtături tastatură & legendă (?)"
-            aria-label="Ajutor tastatură"
-            onClick={() => setShowHelp((v) => !v)}
-          >
-            <HelpCircle size={15} />
-          </button>
-        </div>
-      </header>
-
-      {loading && <div className="center-message">Se încarcă rebusul...</div>}
-
-      {!loading && error && (
-        <div className="center-message">
-          <div>{error}</div>
-          <Link to="/" state={{ skipAutoRedirect: true }} className="icon-btn">
-            Înapoi la pagina principală
-          </Link>
-        </div>
-      )}
-
-      {!loading && !error && model && savedState && (
-        <main className="puzzle-layout">
-          <section className="puzzle-stage" aria-label="Careu rebus">
-            {/* Current word clue directly above the grid */}
-            <div className="active-clue-bar" role="region" aria-live="polite">
-              <button
-                type="button"
-                className="active-clue-nav"
-                aria-label="Cuvântul anterior"
-                onClick={() => handleStepWord(-1)}
-              >
-                <ChevronLeft size={16} />
-              </button>
-
-              <div className="active-clue-content">
-                {activeWord && (
-                  <>
-                    <span className="active-clue-badge">
-                      {activeWord.number}
-                      {activeWord.direction === 'across' ? '→' : '↓'}
-                    </span>
-                    <span className="active-clue-text">{activeWord.clue}</span>
-                  </>
-                )}
-              </div>
-
-              <button
-                type="button"
-                className="active-clue-nav"
-                aria-label="Cuvântul următor"
-                onClick={() => handleStepWord(1)}
-              >
-                <ChevronRight size={16} />
-              </button>
-            </div>
-
-            {savedState.status === 'completed' && (
-              <div className="completion-banner">
-                <div>
-                  <div className="completion-title">
-                    Careu rezolvat! {savedState.score} / {savedState.maxScore} pct
-                  </div>
-                  <div className="completion-meta">
-                    Timp: {formatDuration(savedState.elapsedSeconds)} · Verificări:{' '}
-                    {savedState.checksUsed} · Dezvăluiri: {savedState.revealsUsed}
-                  </div>
-                </div>
-                <div className="completion-actions">
-                  {nextDifficulty && (
-                    <Link
-                      to={`/puzzle/${resolvedDate}/${nextDifficulty}`}
-                      className="icon-btn active"
-                    >
-                      Următorul: {DIFFICULTY_CONFIG[nextDifficulty].label}
-                    </Link>
-                  )}
-                  <Link to="/history" className="icon-btn">
-                    Istoric
-                  </Link>
-                </div>
-              </div>
-            )}
-
-            {/* Centered crossword grid */}
-            <CrosswordGrid
-              model={model}
-              savedCells={savedState.cells}
-              activeCell={activeCell}
-              direction={direction}
-              activeWordKey={activeWordKey}
-              focusTrigger={focusTrigger}
-              onSelectCell={handleSelectCell}
-              onTypeLetter={handleTypeLetter}
-              onBackspace={handleBackspace}
-              onDelete={handleDelete}
-              onArrow={handleArrow}
-              onToggleDirection={handleToggleDirection}
-              onStepWord={handleStepWord}
-              onJumpWordEdge={handleJumpWordEdge}
-              onToggleDraft={handleToggleDraft}
-              onShortcutAction={handleShortcutAction}
-            />
-
-            {/* Minimal action bar + Romanian diacritics */}
-            <ActionToolbar
-              difficulty={difficulty}
-              draftMode={draftMode}
-              onCheckChar={handleCheckChar}
-              onCheckWord={handleCheckWord}
-              onCheckAll={handleCheckAll}
-              onRevealWord={handleRevealWord}
-              onToggleDraft={handleToggleDraft}
-              onClearWord={handleClearWord}
-              onClearAll={handleClearAll}
-              onInsertDiacritic={(ch) => {
-                handleTypeLetter(ch);
-                refocusGrid();
-              }}
-            />
-
-            {toast && (
+          <div className="puzzle-masthead-right">
+            {savedState && (
               <div
-                className={`status-toast ${toast.tone}`}
-                role="status"
-                aria-live="polite"
+                className="puzzle-score-pill"
+                title={`Punctaj curent: ${savedState.score} din ${savedState.maxScore} puncte`}
               >
-                {toast.text}
+                <span className="score-val">{savedState.score}</span>
+                <span className="score-max">/ {savedState.maxScore}</span>
+                <span className="score-unit">pct</span>
               </div>
             )}
-          </section>
 
-          <CluesPanel
-            model={model}
-            savedCells={savedState.cells}
-            activeWordKey={activeWordKey}
-            onSelectWord={handleSelectWord}
-          />
-        </main>
-      )}
-
-      {showHelp && (
-        <div
-          className="modal-backdrop"
-          onClick={() => {
-            setShowHelp(false);
-            refocusGrid();
-          }}
-        >
-          <div
-            className="modal-card"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Scurtături și legendă"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="modal-header">
-              <h2>Tastatură &amp; Legendă</h2>
+            {/* Navigation popup menu (difficulties + history + landing page) */}
+            <div className="action-group" data-menu-root>
               <button
                 type="button"
-                className="icon-btn icon-only"
-                aria-label="Închide"
-                onClick={() => {
-                  setShowHelp(false);
+                className={`news-btn ${openMenu === 'nav' ? 'active' : ''}`}
+                aria-expanded={openMenu === 'nav'}
+                aria-haspopup="menu"
+                onClick={() => handleToggleMenu('nav')}
+              >
+                <Compass size={13} strokeWidth={2.1} />
+                <span>Navigare</span>
+                <span className="menu-dots" aria-hidden="true">
+                  ···
+                </span>
+                <kbd className="btn-kbd">Alt+N</kbd>
+              </button>
+
+              {openMenu === 'nav' && (
+                <PopupMenu
+                  className="tool-popover-down nav-popover"
+                  ariaLabel="Meniu navigare"
+                  onDismiss={handleDismissMenu}
+                >
+                  <div className="popover-section-title">Ediția zilei</div>
+                  {DIFFICULTIES.map((diff, idx) => {
+                    const isCurrent = diff === difficulty;
+                    const targetDate = resolvedDate || '2026-12-26';
+                    const st = savedAll[`${targetDate}:${diff}`];
+                    const hasProgress = st
+                      ? Object.values(st.cells).some((c) => Boolean(c.value))
+                      : false;
+                    const statusLabel =
+                      st?.status === 'completed'
+                        ? 'Rezolvat'
+                        : hasProgress
+                          ? 'În lucru'
+                          : null;
+
+                    return (
+                      <Link
+                        key={diff}
+                        to={`/puzzle/${targetDate}/${diff}`}
+                        role="menuitem"
+                        className={`popover-item ${isCurrent ? 'current' : ''}`}
+                        onClick={() => {
+                          setOpenMenu(null);
+                          if (isCurrent) refocusGrid();
+                        }}
+                      >
+                        <span className="popover-item-main">
+                          <span className="popover-icon" aria-hidden="true">
+                            {isCurrent ? <Check size={14} strokeWidth={2.5} /> : null}
+                          </span>
+                          <span className="popover-text">{DIFFICULTY_CONFIG[diff].label}</span>
+                          {statusLabel && (
+                            <span
+                              className={`popover-status ${
+                                st?.status === 'completed' ? 'done' : 'progress'
+                              }`}
+                            >
+                              {statusLabel}
+                            </span>
+                          )}
+                        </span>
+                        <kbd className="btn-kbd">Alt+{idx + 1}</kbd>
+                      </Link>
+                    );
+                  })}
+
+                  <div className="popover-divider" role="separator" />
+
+                  <Link
+                    to="/history"
+                    role="menuitem"
+                    className="popover-item"
+                    onClick={() => setOpenMenu(null)}
+                  >
+                    <span className="popover-item-main">
+                      <span className="popover-icon" aria-hidden="true">
+                        <CalendarDays size={14} strokeWidth={2} />
+                      </span>
+                      <span className="popover-text">Ediții &amp; Istoric</span>
+                    </span>
+                    <kbd className="btn-kbd">Alt+E</kbd>
+                  </Link>
+
+                  <Link
+                    to="/"
+                    state={{ skipAutoRedirect: true }}
+                    role="menuitem"
+                    className="popover-item"
+                    onClick={() => setOpenMenu(null)}
+                  >
+                    <span className="popover-item-main">
+                      <span className="popover-icon" aria-hidden="true">
+                        <Home size={14} strokeWidth={2} />
+                      </span>
+                      <span className="popover-text">Pagina principală</span>
+                    </span>
+                    <kbd className="btn-kbd">Alt+P</kbd>
+                  </Link>
+                </PopupMenu>
+              )}
+            </div>
+
+            <button
+              type="button"
+              className={`news-btn ${showHelp ? 'active' : ''}`}
+              title="Scurtături tastatură & legendă (?)"
+              aria-label="Ajutor tastatură"
+              onClick={() => {
+                setOpenMenu(null);
+                setShowHelp((v) => !v);
+              }}
+            >
+              <HelpCircle size={13} strokeWidth={2.1} />
+              <kbd className="btn-kbd">?</kbd>
+            </button>
+          </div>
+        </header>
+
+        {loading && <div className="center-message">Se încarcă rebusul...</div>}
+
+        {!loading && error && (
+          <div className="center-message">
+            <div>{error}</div>
+            <Link to="/" state={{ skipAutoRedirect: true }} className="news-btn">
+              Înapoi la pagina principală
+            </Link>
+          </div>
+        )}
+
+        {!loading && !error && model && savedState && (
+          <main className="puzzle-layout">
+            <section className="puzzle-stage" aria-label="Careu rebus">
+              {/* Current word clue directly above the grid */}
+              <div className="active-clue-bar" role="region" aria-live="polite">
+                <button
+                  type="button"
+                  className="news-btn news-btn-compact"
+                  title="Definiția anterioară (Shift+Tab)"
+                  aria-label="Cuvântul anterior"
+                  onClick={() => handleStepWord(-1)}
+                >
+                  <ChevronLeft size={14} />
+                  <kbd className="btn-kbd btn-kbd-hide-sm">⇧Tab</kbd>
+                </button>
+
+                <div className="active-clue-content">
+                  {activeWord && (
+                    <>
+                      <span className="active-clue-badge">
+                        <span>{activeWord.number}</span>
+                        <span className="active-clue-arrow" aria-hidden="true">
+                          {activeWord.direction === 'across' ? '→' : '↓'}
+                        </span>
+                      </span>
+                      <span className="active-clue-text">{activeWord.clue}</span>
+                    </>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  className="news-btn news-btn-compact"
+                  title="Definiția următoare (Tab)"
+                  aria-label="Cuvântul următor"
+                  onClick={() => handleStepWord(1)}
+                >
+                  <kbd className="btn-kbd btn-kbd-hide-sm">Tab</kbd>
+                  <ChevronRight size={14} />
+                </button>
+              </div>
+
+              {savedState.status === 'completed' && (
+                <div className="completion-banner">
+                  <div>
+                    <div className="completion-title">
+                      Careu rezolvat! {savedState.score} / {savedState.maxScore} pct
+                    </div>
+                    <div className="completion-meta">
+                      Timp: {formatDuration(savedState.elapsedSeconds)} · Verificări:{' '}
+                      {savedState.checksUsed} · Litere dezvăluite: {savedState.revealsUsed}
+                    </div>
+                  </div>
+                  <div className="completion-actions">
+                    {nextDifficulty && (
+                      <Link
+                        to={`/puzzle/${resolvedDate}/${nextDifficulty}`}
+                        className="news-btn active"
+                      >
+                        Următorul: {DIFFICULTY_CONFIG[nextDifficulty].label}
+                      </Link>
+                    )}
+                    <Link to="/history" className="news-btn">
+                      Istoric
+                    </Link>
+                  </div>
+                </div>
+              )}
+
+              {/* Centered crossword grid */}
+              <CrosswordGrid
+                model={model}
+                savedCells={savedState.cells}
+                activeCell={activeCell}
+                direction={direction}
+                activeWordKey={activeWordKey}
+                focusTrigger={focusTrigger}
+                onSelectCell={handleSelectCell}
+                onTypeLetter={handleTypeLetter}
+                onBackspace={handleBackspace}
+                onDelete={handleDelete}
+                onArrow={handleArrow}
+                onToggleDirection={handleToggleDirection}
+                onStepWord={handleStepWord}
+                onJumpWordEdge={handleJumpWordEdge}
+                onToggleDraft={handleToggleDraft}
+              />
+
+              {/* Newspaper press action bar + Romanian diacritics */}
+              <ActionToolbar
+                difficulty={difficulty}
+                draftMode={draftMode}
+                openMenu={openMenu}
+                canRevealChar={canRevealChar}
+                activeWordRevealCount={activeWordRevealCount}
+                onToggleMenu={handleToggleMenu}
+                onCloseMenu={handleCloseMenu}
+                onDismissMenu={handleDismissMenu}
+                onCheckChar={handleCheckChar}
+                onCheckWord={handleCheckWord}
+                onCheckAll={handleCheckAll}
+                onRevealChar={handleRevealChar}
+                onRevealWord={handleRevealWord}
+                onToggleDraft={handleToggleDraft}
+                onClearWord={handleClearWord}
+                onClearAll={handleClearAll}
+                onInsertDiacritic={(ch) => {
+                  handleTypeLetter(ch);
                   refocusGrid();
                 }}
-              >
-                <X size={15} />
-              </button>
-            </div>
+              />
 
-            <div className="shortcut-grid">
-              <span className="kbd">← ↑ ↓ →</span>
-              <span>Navighează (sare peste pătrate negre) și schimbă direcția</span>
+              {toast && (
+                <div
+                  className={`status-toast ${toast.tone}`}
+                  role="status"
+                  aria-live="polite"
+                >
+                  {toast.text}
+                </div>
+              )}
+            </section>
 
-              <span className="kbd">Spațiu</span>
-              <span>Schimbă direcția (orizontal ↔ vertical)</span>
+            <CluesPanel
+              model={model}
+              savedCells={savedState.cells}
+              activeWordKey={activeWordKey}
+              onSelectWord={handleSelectWord}
+            />
+          </main>
+        )}
 
-              <span className="kbd">Tab / Enter</span>
-              <span>Trece la definiția următoare (Shift+Tab: anterioară)</span>
+        {showHelp && (
+          <div
+            className="modal-backdrop"
+            onClick={() => {
+              setShowHelp(false);
+              refocusGrid();
+            }}
+          >
+            <div
+              className="modal-card"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Scurtături și legendă"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="modal-header">
+                <h2>Tastatură &amp; Legendă</h2>
+                <button
+                  type="button"
+                  className="news-btn news-btn-compact"
+                  aria-label="Închide"
+                  onClick={() => {
+                    setShowHelp(false);
+                    refocusGrid();
+                  }}
+                >
+                  <X size={14} />
+                  <kbd className="btn-kbd">Esc</kbd>
+                </button>
+              </div>
 
-              <span className="kbd">Backspace</span>
-              <span>Șterge litera curentă și revine la căsuța anterioară</span>
+              <div className="shortcut-grid">
+                <span className="kbd">← ↑ ↓ →</span>
+                <span>Navighează (sare peste pătrate) și schimbă direcția</span>
 
-              <span className="kbd">Alt + A/Q/I/S/T</span>
-              <span>Inserează diacritice: Ă, Â, Î, Ș, Ț</span>
+                <span className="kbd">Spațiu</span>
+                <span>Schimbă direcția (orizontal ↔ vertical)</span>
 
-              <span className="kbd">. / Alt+D</span>
-              <span>Marchează litera ca ciornă / mod ciornă</span>
+                <span className="kbd">Tab / ⇧Tab</span>
+                <span>Definiția următoare / anterioară</span>
 
-              <span className="kbd">Alt + C / W / E</span>
-              <span>Verifică literă / cuvânt / tot careul</span>
+                <span className="kbd">Backspace</span>
+                <span>Șterge litera curentă și revine la căsuța anterioară</span>
 
-              <span className="kbd">Alt + R</span>
-              <span>Dezvăluie cuvântul curent</span>
+                <span className="kbd">Alt+A/Q/I/S/T</span>
+                <span>Inserează diacritice: Ă, Â, Î, Ș, Ț</span>
 
-              <span className="kbd">Alt + X</span>
-              <span>Șterge cuvântul curent (Shift+Alt+X: tot)</span>
-            </div>
+                <span className="kbd">.</span>
+                <span>Marchează litera ca ciornă / mod ciornă</span>
 
-            <div className="legend-row">
-              <span className="legend-chip">
-                <span className="legend-swatch draft" /> Ciornă
-              </span>
-              <span className="legend-chip">
-                <span className="legend-swatch ok" /> Verificat corect
-              </span>
-              <span className="legend-chip">
-                <span className="legend-swatch wrong" /> Greșit
-              </span>
-              <span className="legend-chip">
-                <span className="legend-swatch revealed" /> Dezvăluit
-              </span>
+                <span className="kbd">Alt+V · L / C / ⇧V</span>
+                <span>
+                  Meniu Verifică · literă / cuvânt / tot careul (−{penalties.checkWrongPerLetter}{' '}
+                  pct / greșeală)
+                </span>
+
+                <span className="kbd">Alt+D · ⇧L / ⇧C</span>
+                <span>
+                  Meniu Dezvăluie · literă / cuvânt (−{penalties.revealPerLetter}{' '}
+                  pct / literă)
+                </span>
+
+                <span className="kbd">Alt+G · ⌫ / ⇧⌫</span>
+                <span>Meniu Golește · cuvânt / tot careul</span>
+
+                <span className="kbd">Alt+N · 1/2/3 · E / P</span>
+                <span>Meniu Navigare · dificultăți · Ediții &amp; Istoric / Pagina principală</span>
+              </div>
+
+              <div className="legend-row">
+                <span className="legend-chip">
+                  <span className="legend-swatch draft" /> Ciornă
+                </span>
+                <span className="legend-chip">
+                  <span className="legend-swatch ok" /> Verificat corect
+                </span>
+                <span className="legend-chip">
+                  <span className="legend-swatch wrong" /> Greșit
+                </span>
+                <span className="legend-chip">
+                  <span className="legend-swatch revealed" /> Dezvăluit
+                </span>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 };

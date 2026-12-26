@@ -33,6 +33,7 @@ export interface ManifestPuzzleInfo {
   width: number;
   height: number;
   wordCount: number;
+  letterCount?: number;
 }
 
 export interface PuzzleManifest {

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { PuzzleManifest } from '../types/puzzle';
 import { fetchManifest, resolveTodayDate } from '../lib/api';
-import { DIFFICULTIES, DIFFICULTY_CONFIG } from '../lib/scoring';
+import { computeMaxScore, DIFFICULTIES, DIFFICULTY_CONFIG } from '../lib/scoring';
 import {
   formatRoDateLong,
   formatRoMonthYear,
@@ -278,7 +278,7 @@ export const HistoryPage: React.FC = () => {
                           )}
                           {!isDone && !inProgress && (
                             <span className="status-tag">
-                              Joacă · {cfg.baseScore} pct
+                              Joacă · {computeMaxScore(diff, info.letterCount)} pct
                             </span>
                           )}
                         </div>

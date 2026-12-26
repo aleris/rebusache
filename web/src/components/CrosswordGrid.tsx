@@ -19,16 +19,6 @@ interface CrosswordGridProps {
   onStepWord: (delta: 1 | -1) => void;
   onJumpWordEdge: (edge: 'start' | 'end') => void;
   onToggleDraft: () => void;
-  onShortcutAction?: (
-    action:
-      | 'checkChar'
-      | 'checkWord'
-      | 'checkAll'
-      | 'revealWord'
-      | 'clearWord'
-      | 'clearAll'
-      | 'help',
-  ) => void;
 }
 
 export const CrosswordGrid: React.FC<CrosswordGridProps> = ({
@@ -47,7 +37,6 @@ export const CrosswordGrid: React.FC<CrosswordGridProps> = ({
   onStepWord,
   onJumpWordEdge,
   onToggleDraft,
-  onShortcutAction,
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isFocused, setIsFocused] = useState(false);
@@ -61,47 +50,18 @@ export const CrosswordGrid: React.FC<CrosswordGridProps> = ({
   }, [focusTrigger]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    // Romanian Programmers Alt shortcuts + keyboard-only puzzle action shortcuts
+    // Romanian Programmers Alt shortcuts (Ă, Â, Î, Ș, Ț)
     if (e.altKey && !e.ctrlKey && !e.metaKey) {
-      const lower = e.key.toLowerCase();
       const codeChar = e.code.startsWith('Key') ? e.code.slice(3).toLowerCase() : '';
-      const mapped = ALT_DIACRITIC_MAP[lower] ?? ALT_DIACRITIC_MAP[codeChar];
+      const lower = e.key.toLowerCase();
+      const mapped = ALT_DIACRITIC_MAP[codeChar] ?? ALT_DIACRITIC_MAP[lower];
       if (mapped) {
         e.preventDefault();
         onTypeLetter(mapped);
         return;
       }
-      const key = codeChar || lower;
-      if (key === 'd') {
-        e.preventDefault();
-        onToggleDraft();
-        return;
-      }
-      if (key === 'c') {
-        e.preventDefault();
-        onShortcutAction?.('checkChar');
-        return;
-      }
-      if (key === 'w') {
-        e.preventDefault();
-        onShortcutAction?.('checkWord');
-        return;
-      }
-      if (key === 'e') {
-        e.preventDefault();
-        onShortcutAction?.('checkAll');
-        return;
-      }
-      if (key === 'r') {
-        e.preventDefault();
-        onShortcutAction?.('revealWord');
-        return;
-      }
-      if (key === 'x') {
-        e.preventDefault();
-        onShortcutAction?.(e.shiftKey ? 'clearAll' : 'clearWord');
-        return;
-      }
+      // Other Alt shortcuts are handled at page level
+      return;
     }
 
     if (e.ctrlKey || e.metaKey) {
@@ -147,10 +107,6 @@ export const CrosswordGrid: React.FC<CrosswordGridProps> = ({
       case '.':
         e.preventDefault();
         onToggleDraft();
-        return;
-      case '?':
-        e.preventDefault();
-        onShortcutAction?.('help');
         return;
       default:
         break;
@@ -244,10 +200,6 @@ export const CrosswordGrid: React.FC<CrosswordGridProps> = ({
             const status = saved?.status ?? 'normal';
             const value = saved?.value ?? '';
 
-            const arrows = `${cell.startsAcross ? '→' : ''}${
-              cell.startsDown ? '↓' : ''
-            }`;
-
             const classes = [
               'grid-cell',
               inWord ? 'in-word' : '',
@@ -270,9 +222,14 @@ export const CrosswordGrid: React.FC<CrosswordGridProps> = ({
                 }}
               >
                 {cell.number !== undefined && (
-                  <span className="cell-meta">
-                    <span>{cell.number}</span>
-                    {arrows && <span className="cell-arrows">{arrows}</span>}
+                  <span className="cell-meta" aria-hidden="true">
+                    <span className="cell-num">{cell.number}</span>
+                    {cell.startsAcross && (
+                      <span className="cell-arrow cell-arrow-across">→</span>
+                    )}
+                    {cell.startsDown && (
+                      <span className="cell-arrow cell-arrow-down">↓</span>
+                    )}
                   </span>
                 )}
 

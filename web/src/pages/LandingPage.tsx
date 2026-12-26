@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, CalendarDays } from 'lucide-react';
 import type { Difficulty, PuzzleManifest } from '../types/puzzle';
 import { fetchManifest, resolveTodayDate } from '../lib/api';
-import { DIFFICULTIES, DIFFICULTY_CONFIG } from '../lib/scoring';
+import { computeMaxScore, DIFFICULTIES, DIFFICULTY_CONFIG } from '../lib/scoring';
 import { formatRoDateLong } from '../lib/romanian';
 import {
   computeHistorySummary,
@@ -206,12 +206,16 @@ export const LandingPage: React.FC = () => {
                               {['I', 'II', 'III'][index]}.
                             </span>
                             <span className="news-edition-title">{cfg.label}</span>
-                            <span className="news-edition-score">max {cfg.baseScore} pct</span>
+                            <span className="news-edition-score">
+                              max {computeMaxScore(diff, info?.letterCount)} pct
+                            </span>
                           </div>
                           <div className="news-edition-sub">{DIFFICULTY_SUBTITLES[diff]}</div>
                           <div className="news-edition-meta">
                             {info
-                              ? `Grilă ${info.width}×${info.height} · ${info.wordCount} cuvinte`
+                              ? `Grilă ${info.width}×${info.height} · ${info.wordCount} cuvinte${
+                                  info.letterCount ? ` · ${info.letterCount} litere` : ''
+                                }`
                               : cfg.gridHint}
                           </div>
                         </div>
@@ -306,13 +310,13 @@ export const LandingPage: React.FC = () => {
                 Grila se comportă asemenea unei mașini de scris: tastezi direct literele, cursorul
                 avansează automat pe direcția cuvântului activ și sare peste căsuțele negre. Cu
                 săgețile te muți sau schimbi direcția între <em>Orizontal</em> și <em>Vertical</em>,
-                iar cu <kbd className="news-kbd">Space</kbd> comuți instant sensul de scriere.
+                iar cu <kbd className="news-kbd">Spațiu</kbd> comuți instant sensul de scriere.
               </p>
               <p>
                 Pentru literele incerte poți activa modul <strong>Ciornă</strong> (scris înclinat,
-                ca de creion). Când te blochezi, ai la îndemână <em>Verifică</em> (literă, cuvânt
-                sau tot careul) și <em>Dezvăluie cuvânt</em> — fiecare ajutor scade câteva puncte
-                din scorul ediției, proporțional cu dificultatea. Progresul rămâne păstrat local în{' '}
+                ca de creion). Când te blochezi, ai la îndemână <em>Verifică</em> (pierzi puncte
+                doar pentru literele greșite) și <em>Dezvăluie</em> (literă sau cuvânt, proporțional
+                cu numărul de litere dezvăluite). Progresul rămâne păstrat local în{' '}
                 <Link to="/history" className="news-text-link">
                   Istoric &amp; Calendar
                 </Link>
@@ -325,12 +329,12 @@ export const LandingPage: React.FC = () => {
           {/* Printed Editorial Index Strip */}
           <div className="news-index-strip">
             <div className="news-index-item">
-              <span className="news-index-label">Punctaj maxim</span>
-              <span className="news-index-val">100 · 250 · 500 pct</span>
+              <span className="news-index-label">Punctaj pe literă</span>
+              <span className="news-index-val">5 · 6 · 8 pct / literă</span>
             </div>
             <div className="news-index-item">
               <span className="news-index-label">Control rapid</span>
-              <span className="news-index-val">Săgeți · Space · Alt+D Ciornă</span>
+              <span className="news-index-val">Săgeți · Spațiu · . Ciornă</span>
             </div>
             <div className="news-index-item">
               <span className="news-index-label">Arhivă locală</span>
