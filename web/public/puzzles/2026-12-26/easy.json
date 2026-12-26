@@ -1,0 +1,120 @@
+{
+  "date": "2026-12-26",
+  "difficulty": "easy",
+  "title": "Rebusache Ușor — 26 Dec 2026",
+  "author": "Rebusache",
+  "copyright": "2026 Rebusache",
+  "width": 6,
+  "height": 6,
+  "seed": 44,
+  "words_source": "ro_dex_080",
+  "fold_diacritics": false,
+  "grid": [
+    "..GROS",
+    "OBROC.",
+    "FRAZĂ.",
+    ".AVERE",
+    ".VOTIV",
+    "PARĂ.."
+  ],
+  "across": [
+    {
+      "number": 1,
+      "row": 0,
+      "col": 2,
+      "length": 4,
+      "answer": "GROS",
+      "clue": "Opusul lui subțire."
+    },
+    {
+      "number": 4,
+      "row": 1,
+      "col": 0,
+      "length": 5,
+      "answer": "OBROC",
+      "clue": "Vechi vas cilindric folosit la măsurat grânele."
+    },
+    {
+      "number": 6,
+      "row": 2,
+      "col": 0,
+      "length": 5,
+      "answer": "FRAZĂ",
+      "clue": "Enunț format din două sau mai multe propoziții."
+    },
+    {
+      "number": 7,
+      "row": 3,
+      "col": 1,
+      "length": 5,
+      "answer": "AVERE",
+      "clue": "Totalitatea bunurilor și bogățiilor cuiva."
+    },
+    {
+      "number": 9,
+      "row": 4,
+      "col": 1,
+      "length": 5,
+      "answer": "VOTIV",
+      "clue": "Închinat unei divinități ca împlinire a unei făgăduințe."
+    },
+    {
+      "number": 10,
+      "row": 5,
+      "col": 0,
+      "length": 4,
+      "answer": "PARĂ",
+      "clue": "Fruct dulce și zemos, cu formă alungită."
+    }
+  ],
+  "down": [
+    {
+      "number": 1,
+      "row": 0,
+      "col": 2,
+      "length": 6,
+      "answer": "GRAVOR",
+      "clue": "Artist care sapă desene în metal, lemn sau piatră."
+    },
+    {
+      "number": 2,
+      "row": 0,
+      "col": 3,
+      "length": 6,
+      "answer": "ROZETĂ",
+      "clue": "Ornament circular în formă de floare, întâlnit și pe vitralii gotice."
+    },
+    {
+      "number": 3,
+      "row": 0,
+      "col": 4,
+      "length": 5,
+      "answer": "OCĂRI",
+      "clue": "A certa aspru, a dojeni cu vorbe grele."
+    },
+    {
+      "number": 4,
+      "row": 1,
+      "col": 0,
+      "length": 2,
+      "answer": "OF",
+      "clue": "Interjecție care exprimă un oftat sau o durere."
+    },
+    {
+      "number": 5,
+      "row": 1,
+      "col": 1,
+      "length": 5,
+      "answer": "BRAVA",
+      "clue": "A înfrunta cu curaj un pericol sau a face pe grozavul."
+    },
+    {
+      "number": 8,
+      "row": 3,
+      "col": 5,
+      "length": 2,
+      "answer": "EV",
+      "clue": "Epocă istorică îndelungată (de pildă, cel Mediu)."
+    }
+  ]
+}

@@ -1,0 +1,300 @@
+{
+  "date": "2026-12-26",
+  "difficulty": "hard",
+  "title": "Rebusache Greu — 26 Dec 2026",
+  "author": "Rebusache",
+  "copyright": "2026 Rebusache",
+  "width": 10,
+  "height": 10,
+  "seed": 19,
+  "words_source": "ro_dex_060",
+  "fold_diacritics": false,
+  "grid": [
+    "RASOL.OPRI",
+    "ELOXAT.REN",
+    "GEL.TURIST",
+    "ULIU.MUNTE",
+    "LOC.MUSCAR",
+    "APICOL.IUS",
+    "RATAT.SPRE",
+    "ITALIC.IAC",
+    "SIN.VAGANT",
+    "IETE.VOLTA"
+  ],
+  "across": [
+    {
+      "number": 1,
+      "row": 0,
+      "col": 0,
+      "length": 5,
+      "answer": "RASOL",
+      "clue": "Carne fiartă servită cu hrean; fig., treabă făcută de mântuială."
+    },
+    {
+      "number": 6,
+      "row": 0,
+      "col": 6,
+      "length": 4,
+      "answer": "OPRI",
+      "clue": "A înceta mișcarea ori a pune capăt unei acțiuni."
+    },
+    {
+      "number": 10,
+      "row": 1,
+      "col": 0,
+      "length": 6,
+      "answer": "ELOXAT",
+      "clue": "Aluminiu tratat electrochimic pentru protecție anticorozivă."
+    },
+    {
+      "number": 12,
+      "row": 1,
+      "col": 7,
+      "length": 3,
+      "answer": "REN",
+      "clue": "Cerb polar cu coarne ramificate, domesticit în nordul Europei."
+    },
+    {
+      "number": 13,
+      "row": 2,
+      "col": 0,
+      "length": 3,
+      "answer": "GEL",
+      "clue": "Substanță coloidală cu consistență semigelatinoasă."
+    },
+    {
+      "number": 14,
+      "row": 2,
+      "col": 4,
+      "length": 6,
+      "answer": "TURIST",
+      "clue": "Călător pornit în vizită de plăcere sau cunoaștere."
+    },
+    {
+      "number": 16,
+      "row": 3,
+      "col": 0,
+      "length": 4,
+      "answer": "ULIU",
+      "clue": "Pasăre răpitoare de zi, rapidă, din familia acvilelor."
+    },
+    {
+      "number": 17,
+      "row": 3,
+      "col": 5,
+      "length": 5,
+      "answer": "MUNTE",
+      "clue": "Formă majoră de relief cu altitudine mare și pante abrupte."
+    },
+    {
+      "number": 18,
+      "row": 4,
+      "col": 0,
+      "length": 3,
+      "answer": "LOC",
+      "clue": "Spațiu ocupat de cineva sau ceva; așezare."
+    },
+    {
+      "number": 19,
+      "row": 4,
+      "col": 4,
+      "length": 6,
+      "answer": "MUSCAR",
+      "clue": "Mică pasăre cântătoare care prinde insecte din zbor."
+    },
+    {
+      "number": 20,
+      "row": 5,
+      "col": 0,
+      "length": 6,
+      "answer": "APICOL",
+      "clue": "Referitor la creșterea albinelor și la produsele stupului."
+    },
+    {
+      "number": 22,
+      "row": 5,
+      "col": 7,
+      "length": 3,
+      "answer": "IUS",
+      "clue": "Termen latin din dreptul roman care desemna legea sau dreptul."
+    },
+    {
+      "number": 23,
+      "row": 6,
+      "col": 0,
+      "length": 5,
+      "answer": "RATAT",
+      "clue": "Eșuat, fără împlinire profesională sau personală."
+    },
+    {
+      "number": 24,
+      "row": 6,
+      "col": 6,
+      "length": 4,
+      "answer": "SPRE",
+      "clue": "Prepoziție care indică direcția unei mișcări."
+    },
+    {
+      "number": 25,
+      "row": 7,
+      "col": 0,
+      "length": 6,
+      "answer": "ITALIC",
+      "clue": "Caracter tipografic înclinat spre dreapta; aparținând Italiei antice."
+    },
+    {
+      "number": 27,
+      "row": 7,
+      "col": 7,
+      "length": 3,
+      "answer": "IAC",
+      "clue": "Bovin cu blană lungă și deasă din podișul Tibet."
+    },
+    {
+      "number": 28,
+      "row": 8,
+      "col": 0,
+      "length": 3,
+      "answer": "SIN",
+      "clue": "«Fiu» în formule arhaice; funcție trigonometrică prescurtată."
+    },
+    {
+      "number": 29,
+      "row": 8,
+      "col": 4,
+      "length": 6,
+      "answer": "VAGANT",
+      "clue": "Cleric sau student rătăcitor medieval, autor de versuri satirice."
+    },
+    {
+      "number": 31,
+      "row": 9,
+      "col": 0,
+      "length": 4,
+      "answer": "IETE",
+      "clue": "Interjecție populară echivalentă cu «iată!», «uite!»."
+    },
+    {
+      "number": 32,
+      "row": 9,
+      "col": 5,
+      "length": 5,
+      "answer": "VOLTA",
+      "clue": "Fizician italian, inventatorul pilei electrice."
+    }
+  ],
+  "down": [
+    {
+      "number": 1,
+      "row": 0,
+      "col": 0,
+      "length": 10,
+      "answer": "REGULARISI",
+      "clue": "(Înv.) A pune în rânduială, a reglementa, a regulariza."
+    },
+    {
+      "number": 2,
+      "row": 0,
+      "col": 1,
+      "length": 10,
+      "answer": "ALELOPATIE",
+      "clue": "Influență biochimică exercitată de o plantă asupra altor plante vecine."
+    },
+    {
+      "number": 3,
+      "row": 0,
+      "col": 2,
+      "length": 10,
+      "answer": "SOLICITANT",
+      "clue": "Persoană care depune o cerere oficială."
+    },
+    {
+      "number": 4,
+      "row": 0,
+      "col": 3,
+      "length": 2,
+      "answer": "OX",
+      "clue": "Prefix chimic indicând prezența oxigenului (de ex. în «oxid»)."
+    },
+    {
+      "number": 5,
+      "row": 0,
+      "col": 4,
+      "length": 3,
+      "answer": "LAT",
+      "clue": "Cu deschidere mare în lățime; întins."
+    },
+    {
+      "number": 7,
+      "row": 0,
+      "col": 7,
+      "length": 10,
+      "answer": "PRINCIPIAL",
+      "clue": "Care ține cu strictețe la principii morale sau teoretice."
+    },
+    {
+      "number": 8,
+      "row": 0,
+      "col": 8,
+      "length": 10,
+      "answer": "RESTAURANT",
+      "clue": "Local public în care se servesc mâncăruri și băuturi la masă."
+    },
+    {
+      "number": 9,
+      "row": 0,
+      "col": 9,
+      "length": 10,
+      "answer": "INTERSECTA",
+      "clue": "A se tăia sau a se întâlni (despre două linii ori drumuri)."
+    },
+    {
+      "number": 11,
+      "row": 1,
+      "col": 5,
+      "length": 5,
+      "answer": "TUMUL",
+      "clue": "Movilă funerară antică ridicată deasupra unui mormânt."
+    },
+    {
+      "number": 15,
+      "row": 2,
+      "col": 6,
+      "length": 3,
+      "answer": "RUS",
+      "clue": "Locuitor al celui mai întins stat de pe glob."
+    },
+    {
+      "number": 19,
+      "row": 4,
+      "col": 4,
+      "length": 5,
+      "answer": "MOTIV",
+      "clue": "Temei, cauză a unei acțiuni; element decorativ repetitiv."
+    },
+    {
+      "number": 21,
+      "row": 5,
+      "col": 3,
+      "length": 3,
+      "answer": "CAL",
+      "clue": "Animal domestic de călărie; piesă de șah care sare în «L»."
+    },
+    {
+      "number": 26,
+      "row": 7,
+      "col": 5,
+      "length": 3,
+      "answer": "CAV",
+      "clue": "Scobit, gol pe dinăuntru (ca vena mare a inimii)."
+    },
+    {
+      "number": 30,
+      "row": 8,
+      "col": 6,
+      "length": 2,
+      "answer": "GO",
+      "clue": "Vechi joc strategic asiatic cu pietre albe și negre pe o tablă cu grile."
+    }
+  ]
+}

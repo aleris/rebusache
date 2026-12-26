@@ -1,0 +1,235 @@
+{
+  "date": "2026-12-26",
+  "difficulty": "normal",
+  "title": "Rebusache Normal — 26 Dec 2026",
+  "author": "Rebusache",
+  "copyright": "2026 Rebusache",
+  "width": 9,
+  "height": 9,
+  "seed": 202,
+  "words_source": "ro_dex_080",
+  "fold_diacritics": false,
+  "grid": [
+    "CIURECHI.",
+    "ALLEGRO..",
+    "NISCAI...",
+    "ACT.LENEȘ",
+    "VIER.RUPE",
+    "ATRIU.MON",
+    "...DIBĂCI",
+    "..NATURAL",
+    ".MATAHALĂ"
+  ],
+  "across": [
+    {
+      "number": 1,
+      "row": 0,
+      "col": 0,
+      "length": 8,
+      "answer": "CIURECHI",
+      "clue": "Colțunași tradiționali umpluți cu brânză, carne sau dulceață."
+    },
+    {
+      "number": 8,
+      "row": 1,
+      "col": 0,
+      "length": 7,
+      "answer": "ALLEGRO",
+      "clue": "Indicație muzicală pentru un tempo vioi și alert."
+    },
+    {
+      "number": 9,
+      "row": 2,
+      "col": 0,
+      "length": 6,
+      "answer": "NISCAI",
+      "clue": "Pronume nehotărât popular cu sensul de «niște», «câțiva»."
+    },
+    {
+      "number": 10,
+      "row": 3,
+      "col": 0,
+      "length": 3,
+      "answer": "ACT",
+      "clue": "Document oficial sau diviziune a unei piese de teatru."
+    },
+    {
+      "number": 11,
+      "row": 3,
+      "col": 4,
+      "length": 5,
+      "answer": "LENEȘ",
+      "clue": "Fără chef de muncă; mamifer arboricol sud-american foarte încet."
+    },
+    {
+      "number": 15,
+      "row": 4,
+      "col": 0,
+      "length": 4,
+      "answer": "VIER",
+      "clue": "Porc mascul reproducător."
+    },
+    {
+      "number": 17,
+      "row": 4,
+      "col": 5,
+      "length": 4,
+      "answer": "RUPE",
+      "clue": "A sfâșia sau a desprinde cu forța."
+    },
+    {
+      "number": 18,
+      "row": 5,
+      "col": 0,
+      "length": 5,
+      "answer": "ATRIU",
+      "clue": "Curte interioară romană; una dintre camerele superioare ale inimii."
+    },
+    {
+      "number": 20,
+      "row": 5,
+      "col": 6,
+      "length": 3,
+      "answer": "MON",
+      "clue": "Veche monedă japoneză; limbă vorbită în Myanmar."
+    },
+    {
+      "number": 21,
+      "row": 6,
+      "col": 3,
+      "length": 6,
+      "answer": "DIBĂCI",
+      "clue": "A găsi cu iscusință, a nimeri pe dibuite."
+    },
+    {
+      "number": 23,
+      "row": 7,
+      "col": 2,
+      "length": 7,
+      "answer": "NATURAL",
+      "clue": "Firesc, neartificial, provenit din natură."
+    },
+    {
+      "number": 24,
+      "row": 8,
+      "col": 1,
+      "length": 8,
+      "answer": "MATAHALĂ",
+      "clue": "Ființă sau obiect de dimensiuni uriașe, greoi."
+    }
+  ],
+  "down": [
+    {
+      "number": 1,
+      "row": 0,
+      "col": 0,
+      "length": 6,
+      "answer": "CANAVA",
+      "clue": "Țesătură rară cu ochiuri pătrate, folosită ca suport pentru broderii."
+    },
+    {
+      "number": 2,
+      "row": 0,
+      "col": 1,
+      "length": 6,
+      "answer": "ILICIT",
+      "clue": "Interzis de lege, ilegal."
+    },
+    {
+      "number": 3,
+      "row": 0,
+      "col": 2,
+      "length": 6,
+      "answer": "ULSTER",
+      "clue": "Palton lung și amplu, cu cordon, din stofă groasă."
+    },
+    {
+      "number": 4,
+      "row": 0,
+      "col": 3,
+      "length": 3,
+      "answer": "REC",
+      "clue": "Simbol pe aparatele audio-video pentru înregistrare."
+    },
+    {
+      "number": 5,
+      "row": 0,
+      "col": 4,
+      "length": 4,
+      "answer": "EGAL",
+      "clue": "Același ca valoare, mărime sau drepturi."
+    },
+    {
+      "number": 6,
+      "row": 0,
+      "col": 5,
+      "length": 5,
+      "answer": "CRIER",
+      "clue": "Variantă populară și arhaică pentru «creier»."
+    },
+    {
+      "number": 7,
+      "row": 0,
+      "col": 6,
+      "length": 2,
+      "answer": "HO",
+      "clue": "Strigăt cu care se opresc caii sau boii."
+    },
+    {
+      "number": 12,
+      "row": 3,
+      "col": 6,
+      "length": 6,
+      "answer": "NUMĂRA",
+      "clue": "A socoti pe rând: unu, doi, trei..."
+    },
+    {
+      "number": 13,
+      "row": 3,
+      "col": 7,
+      "length": 6,
+      "answer": "EPOCAL",
+      "clue": "De importanță istorică deosebită, memorabil."
+    },
+    {
+      "number": 14,
+      "row": 3,
+      "col": 8,
+      "length": 6,
+      "answer": "ȘENILĂ",
+      "clue": "Bandă metalică articulată care înlocuiește roțile la tancuri sau tractoare."
+    },
+    {
+      "number": 16,
+      "row": 4,
+      "col": 3,
+      "length": 5,
+      "answer": "RIDAT",
+      "clue": "Brăzdat de cute fine ale pielii."
+    },
+    {
+      "number": 19,
+      "row": 5,
+      "col": 4,
+      "length": 4,
+      "answer": "UITA",
+      "clue": "A nu-și mai aminti sau a privi cu atenție."
+    },
+    {
+      "number": 22,
+      "row": 6,
+      "col": 5,
+      "length": 3,
+      "answer": "BUH",
+      "clue": "Zvon, faimă (îndeosebi rea); buhă, bufniță."
+    },
+    {
+      "number": 23,
+      "row": 7,
+      "col": 2,
+      "length": 2,
+      "answer": "NA",
+      "clue": "Interjecție familiară («poftim!», «ia!»); simbolul chimic al sodiului."
+    }
+  ]
+}

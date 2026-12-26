@@ -1,0 +1,5 @@
+allowBuilds:
+  esbuild: true
+minimumReleaseAgeExclude:
+  - '@fontsource-variable/newsreader@6.0.0'
+  - '@fontsource-variable/playfair-display@6.0.0'

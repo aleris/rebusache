@@ -1,0 +1,25 @@
+{
+  "latestDate": "2026-12-26",
+  "days": {
+    "2026-12-26": {
+      "easy": {
+        "file": "puzzles/2026-12-26/easy.json",
+        "width": 6,
+        "height": 6,
+        "wordCount": 12
+      },
+      "normal": {
+        "file": "puzzles/2026-12-26/normal.json",
+        "width": 9,
+        "height": 9,
+        "wordCount": 26
+      },
+      "hard": {
+        "file": "puzzles/2026-12-26/hard.json",
+        "width": 10,
+        "height": 10,
+        "wordCount": 34
+      }
+    }
+  }
+}

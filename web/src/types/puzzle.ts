@@ -1,0 +1,66 @@
+export type Difficulty = 'easy' | 'normal' | 'hard';
+export type Direction = 'across' | 'down';
+
+export type CellStatus = 'normal' | 'draft' | 'correct' | 'wrong' | 'revealed';
+
+export interface ClueEntry {
+  number: number;
+  row: number;
+  col: number;
+  length: number;
+  answer: string;
+  clue: string;
+}
+
+export interface PuzzleData {
+  date: string;
+  difficulty: Difficulty;
+  title: string;
+  author: string;
+  copyright: string;
+  width: number;
+  height: number;
+  seed?: number;
+  words_source: string;
+  fold_diacritics: boolean;
+  grid: string[];
+  across: ClueEntry[];
+  down: ClueEntry[];
+}
+
+export interface ManifestPuzzleInfo {
+  file: string;
+  width: number;
+  height: number;
+  wordCount: number;
+}
+
+export interface PuzzleManifest {
+  latestDate: string;
+  days: Record<string, Partial<Record<Difficulty, ManifestPuzzleInfo>>>;
+}
+
+export interface SavedCell {
+  value: string;
+  status: CellStatus;
+}
+
+export interface SavedPuzzleState {
+  date: string;
+  difficulty: Difficulty;
+  cells: Record<string, SavedCell>;
+  score: number;
+  maxScore: number;
+  checksUsed: number;
+  revealsUsed: number;
+  revealedWords: string[];
+  elapsedSeconds: number;
+  status: 'in_progress' | 'completed';
+  updatedAt: string;
+  completedAt?: string;
+}
+
+export interface UserPreferences {
+  autoOpenToday: boolean;
+  lastDifficulty: Difficulty;
+}

@@ -1,0 +1,47 @@
+# xwords (Rebusache Grid Generator)
+
+Fast Rust crossword grid generator tailored for **Rebusache** (Romanian daily crosswords), optimized for unattended execution in GitHub Actions.
+
+## Key Improvements Over Original `xwords-rs`
+
+- **In-place backtracking solver**: O(slots) search stack memory instead of cloning boards per candidate.
+- **Full-grid word uniqueness**: Prevents duplicate words across the entire puzzle, including non-intersecting slots.
+- **Random restarts & deterministic seeds**: `--attempt-time` restarts out of heavy-tailed dead ends; `--seed` guarantees cross-platform reproducible fills.
+- **Collision-free, bounded caches**: Pattern-keyed caches with memory caps to avoid OOM on CI runners.
+- **Runtime wordlist paths**: Resolves `--words` from `--words-dir`, `./words`, `<exe_dir>/words`, or direct file paths (no hardcoded compile-time paths).
+- **Romanian diacritics folding & sanitization**: Rejects multi-word/hyphenated entries (e.g. spaces/hyphens), normalizes legacy cedillas (`Ş/Ţ` → `Ș/Ț`), and supports `--fold-diacritics` for classic ASCII Romanian *rebus* rules.
+- **Structured JSON output**: `--format json` emits grid rows plus standard numbered `across` and `down` entries ready for the LLM clue pipeline and static frontend.
+- **Lean CI build**: `pprof` is gated behind `--features profile` (not built by default).
+
+## Usage
+
+```bash
+# Build release binary
+cargo build --release
+
+# Easy daily puzzle (5x5, common words, ASCII-folded, JSON output)
+./target/release/xwords \
+  -i grids/starlet/puzzle_day_1_a.txt \
+  -w ro_dex_080 \
+  --fold-diacritics \
+  --seed 20261226 \
+  -f json -l
+
+# Medium/Hard puzzle with automatic restarts (5s per attempt, 30s total)
+./target/release/xwords \
+  -i grids/20201005_empty.txt \
+  -w ro_dex_050 \
+  --fold-diacritics \
+  --random --attempt-time 5 --max-time 30 \
+  -f json -o puzzle.json -l
+
+# Precompile a .txt wordlist into a fast .bincode trie (optionally ASCII-folded)
+./target/release/xwords --build-trie words/ro_dex_080.txt --fold-diacritics
+```
+
+## Wordlists
+
+Located in `words/`:
+- `ro_dex_080` — Most common Romanian words (easiest)
+- `ro_dex_070`, `ro_dex_060`, `ro_dex_050`, `ro_dex_025` — Medium-to-challenging thresholds
+- `ro_dex_000` — Full Romanian Scrabble dictionary (hardest)
