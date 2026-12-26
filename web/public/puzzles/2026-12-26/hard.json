@@ -4,183 +4,184 @@
   "title": "Rebusache Greu — 26 Dec 2026",
   "author": "Rebusache",
   "copyright": "2026 Rebusache",
-  "width": 10,
-  "height": 10,
-  "seed": 19,
-  "words_source": "ro_dex_060",
+  "width": 11,
+  "height": 11,
+  "seed": 45,
+  "words_source": "ro_dex_080",
   "fold_diacritics": false,
   "grid": [
-    "RASOL.OPRI",
-    "ELOXAT.REN",
-    "GEL.TURIST",
-    "ULIU.MUNTE",
-    "LOC.MUSCAR",
-    "APICOL.IUS",
-    "RATAT.SPRE",
-    "ITALIC.IAC",
-    "SIN.VAGANT",
-    "IETE.VOLTA"
+    "AGUD.OHM...",
+    "LUNI.BĂUNI.",
+    "FRIGORIGEN.",
+    "AUL.SOSITOR",
+    "..AMIC.TAVA",
+    "SETA...OLAR",
+    "OTEL.MĂRE..",
+    "CURAJOS.NUC",
+    ".FACULTATIV",
+    ".ALOCA.RATA",
+    "...FAR.STAS"
   ],
   "across": [
     {
       "number": 1,
       "row": 0,
       "col": 0,
-      "length": 5,
-      "answer": "RASOL",
-      "clue": "Carne fiartă servită cu hrean; fig., treabă făcută de mântuială."
-    },
-    {
-      "number": 6,
-      "row": 0,
-      "col": 6,
       "length": 4,
-      "answer": "OPRI",
-      "clue": "A înceta mișcarea ori a pune capăt unei acțiuni."
+      "answer": "AGUD",
+      "clue": "Denumire regională (în Moldova) pentru dud, arborele cu frunze pentru viermii de mătase."
     },
     {
-      "number": 10,
+      "number": 5,
+      "row": 0,
+      "col": 5,
+      "length": 3,
+      "answer": "OHM",
+      "clue": "Unitate de măsură în Sistemul Internațional pentru rezistența electrică."
+    },
+    {
+      "number": 8,
       "row": 1,
       "col": 0,
-      "length": 6,
-      "answer": "ELOXAT",
-      "clue": "Aluminiu tratat electrochimic pentru protecție anticorozivă."
+      "length": 4,
+      "answer": "LUNI",
+      "clue": "Prima zi a săptămânii lucrătoare; pluralul de la lună."
+    },
+    {
+      "number": 9,
+      "row": 1,
+      "col": 5,
+      "length": 5,
+      "answer": "BĂUNI",
+      "clue": "A urla (despre lupi sau câini), a mugi ori a se văita tare (reg.)."
     },
     {
       "number": 12,
-      "row": 1,
-      "col": 7,
-      "length": 3,
-      "answer": "REN",
-      "clue": "Cerb polar cu coarne ramificate, domesticit în nordul Europei."
-    },
-    {
-      "number": 13,
       "row": 2,
       "col": 0,
-      "length": 3,
-      "answer": "GEL",
-      "clue": "Substanță coloidală cu consistență semigelatinoasă."
+      "length": 10,
+      "answer": "FRIGORIGEN",
+      "clue": "Care produce frig sau scade temperatura (despre un agent ori un amestec)."
     },
     {
       "number": 14,
-      "row": 2,
-      "col": 4,
-      "length": 6,
-      "answer": "TURIST",
-      "clue": "Călător pornit în vizită de plăcere sau cunoaștere."
-    },
-    {
-      "number": 16,
       "row": 3,
       "col": 0,
-      "length": 4,
-      "answer": "ULIU",
-      "clue": "Pasăre răpitoare de zi, rapidă, din familia acvilelor."
+      "length": 3,
+      "answer": "AUL",
+      "clue": "Sat de munte specific popoarelor din Caucaz și Asia Centrală."
+    },
+    {
+      "number": 15,
+      "row": 3,
+      "col": 4,
+      "length": 7,
+      "answer": "SOSITOR",
+      "clue": "Cel care tocmai ajunge, care vine la destinație."
     },
     {
       "number": 17,
-      "row": 3,
-      "col": 5,
-      "length": 5,
-      "answer": "MUNTE",
-      "clue": "Formă majoră de relief cu altitudine mare și pante abrupte."
-    },
-    {
-      "number": 18,
       "row": 4,
-      "col": 0,
-      "length": 3,
-      "answer": "LOC",
-      "clue": "Spațiu ocupat de cineva sau ceva; așezare."
+      "col": 2,
+      "length": 4,
+      "answer": "AMIC",
+      "clue": "Prieten, camarad, tovarăș apropiat."
     },
     {
       "number": 19,
       "row": 4,
-      "col": 4,
-      "length": 6,
-      "answer": "MUSCAR",
-      "clue": "Mică pasăre cântătoare care prinde insecte din zbor."
+      "col": 7,
+      "length": 4,
+      "answer": "TAVA",
+      "clue": "Platou întins cu margini joase pentru servit ceaiul ori copt prăjituri (art.)."
     },
     {
       "number": 20,
       "row": 5,
       "col": 0,
-      "length": 6,
-      "answer": "APICOL",
-      "clue": "Referitor la creșterea albinelor și la produsele stupului."
+      "length": 4,
+      "answer": "SETA",
+      "clue": "A configura parametri sau a regla un aparat ori un program."
     },
     {
       "number": 22,
       "row": 5,
       "col": 7,
-      "length": 3,
-      "answer": "IUS",
-      "clue": "Termen latin din dreptul roman care desemna legea sau dreptul."
+      "length": 4,
+      "answer": "OLAR",
+      "clue": "Meșteșugar care modelează și arde vase din lut."
     },
     {
       "number": 23,
       "row": 6,
       "col": 0,
-      "length": 5,
-      "answer": "RATAT",
-      "clue": "Eșuat, fără împlinire profesională sau personală."
+      "length": 4,
+      "answer": "OTEL",
+      "clue": "Variantă învechită și populară pentru «hotel»."
     },
     {
       "number": 24,
       "row": 6,
-      "col": 6,
+      "col": 5,
       "length": 4,
-      "answer": "SPRE",
-      "clue": "Prepoziție care indică direcția unei mișcări."
+      "answer": "MĂRE",
+      "clue": "Interjecție populară de mirare, uimire sau adresare familiară."
     },
     {
-      "number": 25,
+      "number": 26,
       "row": 7,
       "col": 0,
-      "length": 6,
-      "answer": "ITALIC",
-      "clue": "Caracter tipografic înclinat spre dreapta; aparținând Italiei antice."
-    },
-    {
-      "number": 27,
-      "row": 7,
-      "col": 7,
-      "length": 3,
-      "answer": "IAC",
-      "clue": "Bovin cu blană lungă și deasă din podișul Tibet."
+      "length": 7,
+      "answer": "CURAJOS",
+      "clue": "Îndrăzneț, neînfricat, plin de bărbăție."
     },
     {
       "number": 28,
-      "row": 8,
-      "col": 0,
+      "row": 7,
+      "col": 8,
       "length": 3,
-      "answer": "SIN",
-      "clue": "«Fiu» în formule arhaice; funcție trigonometrică prescurtată."
-    },
-    {
-      "number": 29,
-      "row": 8,
-      "col": 4,
-      "length": 6,
-      "answer": "VAGANT",
-      "clue": "Cleric sau student rătăcitor medieval, autor de versuri satirice."
+      "answer": "NUC",
+      "clue": "Arbore înalt cu lemn prețios și fructe cu coajă tare."
     },
     {
       "number": 31,
-      "row": 9,
-      "col": 0,
-      "length": 4,
-      "answer": "IETE",
-      "clue": "Interjecție populară echivalentă cu «iată!», «uite!»."
+      "row": 8,
+      "col": 1,
+      "length": 10,
+      "answer": "FACULTATIV",
+      "clue": "Opțional, lăsat la alegerea cuiva, neobligatoriu."
     },
     {
-      "number": 32,
+      "number": 33,
       "row": 9,
-      "col": 5,
+      "col": 1,
       "length": 5,
-      "answer": "VOLTA",
-      "clue": "Fizician italian, inventatorul pilei electrice."
+      "answer": "ALOCA",
+      "clue": "A repartiza fonduri, timp ori resurse pentru un anumit scop."
+    },
+    {
+      "number": 34,
+      "row": 9,
+      "col": 7,
+      "length": 4,
+      "answer": "RATA",
+      "clue": "A greși ținta, a pierde o ocazie sau a eșua."
+    },
+    {
+      "number": 35,
+      "row": 10,
+      "col": 3,
+      "length": 3,
+      "answer": "FAR",
+      "clue": "Turn luminos pe țărm pentru orientarea navelor; lanternă auto frontală."
+    },
+    {
+      "number": 36,
+      "row": 10,
+      "col": 7,
+      "length": 4,
+      "answer": "STAS",
+      "clue": "Standard de stat; normă tehnică oficială de calitate."
     }
   ],
   "down": [
@@ -188,113 +189,161 @@
       "number": 1,
       "row": 0,
       "col": 0,
-      "length": 10,
-      "answer": "REGULARISI",
-      "clue": "(Înv.) A pune în rânduială, a reglementa, a regulariza."
+      "length": 4,
+      "answer": "ALFA",
+      "clue": "Prima literă a alfabetului grecesc; începutul."
     },
     {
       "number": 2,
       "row": 0,
       "col": 1,
-      "length": 10,
-      "answer": "ALELOPATIE",
-      "clue": "Influență biochimică exercitată de o plantă asupra altor plante vecine."
+      "length": 4,
+      "answer": "GURU",
+      "clue": "Maestru spiritual în hinduism; fig., îndrumător cu autoritate."
     },
     {
       "number": 3,
       "row": 0,
       "col": 2,
       "length": 10,
-      "answer": "SOLICITANT",
-      "clue": "Persoană care depune o cerere oficială."
+      "answer": "UNILATERAL",
+      "clue": "Care privește sau provine de la o singură parte; lipsit de reciprocitate."
     },
     {
       "number": 4,
       "row": 0,
       "col": 3,
-      "length": 2,
-      "answer": "OX",
-      "clue": "Prefix chimic indicând prezența oxigenului (de ex. în «oxid»)."
+      "length": 3,
+      "answer": "DIG",
+      "clue": "Construcție de pământ ori beton ridicată pentru a opri revărsarea apelor."
     },
     {
       "number": 5,
       "row": 0,
-      "col": 4,
-      "length": 3,
-      "answer": "LAT",
-      "clue": "Cu deschidere mare în lățime; întins."
+      "col": 5,
+      "length": 5,
+      "answer": "OBROC",
+      "clue": "Vechi vas cilindric folosit la măsurat grânele; tain, rație."
+    },
+    {
+      "number": 6,
+      "row": 0,
+      "col": 6,
+      "length": 4,
+      "answer": "HĂIS",
+      "clue": "Strigăt cu care se îndeamnă boii să cotească la stânga."
     },
     {
       "number": 7,
       "row": 0,
       "col": 7,
-      "length": 10,
-      "answer": "PRINCIPIAL",
-      "clue": "Care ține cu strictețe la principii morale sau teoretice."
+      "length": 7,
+      "answer": "MUGITOR",
+      "clue": "Care scoate mugete puternice sau răsună ca un tunet."
     },
     {
-      "number": 8,
-      "row": 0,
+      "number": 10,
+      "row": 1,
       "col": 8,
       "length": 10,
-      "answer": "RESTAURANT",
-      "clue": "Local public în care se servesc mâncăruri și băuturi la masă."
-    },
-    {
-      "number": 9,
-      "row": 0,
-      "col": 9,
-      "length": 10,
-      "answer": "INTERSECTA",
-      "clue": "A se tăia sau a se întâlni (despre două linii ori drumuri)."
+      "answer": "NETALENTAT",
+      "clue": "Lipsit de har artistic sau de aptitudini deosebite."
     },
     {
       "number": 11,
       "row": 1,
-      "col": 5,
+      "col": 9,
       "length": 5,
-      "answer": "TUMUL",
-      "clue": "Movilă funerară antică ridicată deasupra unui mormânt."
+      "answer": "INOVA",
+      "clue": "A aduce ceva nou, a introduce metode ori idei originale."
     },
     {
-      "number": 15,
+      "number": 13,
       "row": 2,
-      "col": 6,
+      "col": 4,
       "length": 3,
-      "answer": "RUS",
-      "clue": "Locuitor al celui mai întins stat de pe glob."
+      "answer": "OSI",
+      "clue": "A se transforma în os, a se osifica (rar)."
     },
     {
-      "number": 19,
+      "number": 16,
+      "row": 3,
+      "col": 10,
+      "length": 3,
+      "answer": "RAR",
+      "clue": "Care apare puțin des; neîndesat, scump la vedere."
+    },
+    {
+      "number": 18,
       "row": 4,
-      "col": 4,
-      "length": 5,
-      "answer": "MOTIV",
-      "clue": "Temei, cauză a unei acțiuni; element decorativ repetitiv."
+      "col": 3,
+      "length": 7,
+      "answer": "MALACOF",
+      "clue": "Fustă amplă de epocă, susținută pe cercuri (crinolină)."
+    },
+    {
+      "number": 20,
+      "row": 5,
+      "col": 0,
+      "length": 3,
+      "answer": "SOC",
+      "clue": "Arbust cu flori albe parfumate, din care se prepară socata."
     },
     {
       "number": 21,
       "row": 5,
-      "col": 3,
-      "length": 3,
-      "answer": "CAL",
-      "clue": "Animal domestic de călărie; piesă de șah care sare în «L»."
+      "col": 1,
+      "length": 5,
+      "answer": "ETUFA",
+      "clue": "A trata termic gogoșile viermilor de mătase înainte de filare."
     },
     {
-      "number": 26,
-      "row": 7,
+      "number": 24,
+      "row": 6,
       "col": 5,
+      "length": 5,
+      "answer": "MOLAR",
+      "clue": "Măsea din fundul gurii folosită la măcinarea hranei."
+    },
+    {
+      "number": 25,
+      "row": 6,
+      "col": 6,
       "length": 3,
-      "answer": "CAV",
-      "clue": "Scobit, gol pe dinăuntru (ca vena mare a inimii)."
+      "answer": "ĂST",
+      "clue": "Formă populară a adjectivului demonstrativ «acest»."
+    },
+    {
+      "number": 27,
+      "row": 7,
+      "col": 4,
+      "length": 4,
+      "answer": "JUCA",
+      "clue": "A se distra într-un joc, a dansa o horă ori a interpreta un rol."
+    },
+    {
+      "number": 29,
+      "row": 7,
+      "col": 9,
+      "length": 4,
+      "answer": "UITA",
+      "clue": "A pierde din memorie; (refl.) a privi cu atenție."
     },
     {
       "number": 30,
+      "row": 7,
+      "col": 10,
+      "length": 4,
+      "answer": "CVAS",
+      "clue": "Băutură răcoritoare ușor fermentată, făcută din pâine de secară și malț."
+    },
+    {
+      "number": 32,
       "row": 8,
-      "col": 6,
-      "length": 2,
-      "answer": "GO",
-      "clue": "Vechi joc strategic asiatic cu pietre albe și negre pe o tablă cu grile."
+      "col": 7,
+      "length": 3,
+      "answer": "ARS",
+      "clue": "Mistuit de foc, pârlit ori fript prea tare."
     }
   ]
 }

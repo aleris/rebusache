@@ -9,11 +9,15 @@ pub mod crossword;
 pub mod fill;
 pub mod json;
 pub mod parse;
+pub mod template;
 pub mod trie;
 
 pub use crate::crossword::{Crossword, Direction, NumberedWord};
 pub use crate::fill::filler::{FillOutcome, FillStats, Filler, FillerConfig};
 pub use crate::fill::Fill;
+pub use crate::template::{
+    analyze_template, generate_template, parse_dimensions, Symmetry, TemplateConfig, TemplateStats,
+};
 pub use crate::trie::Trie;
 
 pub fn fill_crossword(

@@ -4,6 +4,7 @@ Fast Rust crossword grid generator tailored for **Rebusache** (Romanian daily cr
 
 ## Key Improvements Over Original `xwords-rs`
 
+- **Procedural template generation**: `--generate WxH` (`-g`) creates fresh, symmetric, connected newspaper grids on the fly (no 2-letter glue, tuned for Romanian word-length distributions), with automatic template retries if a layout stalls.
 - **In-place backtracking solver**: O(slots) search stack memory instead of cloning boards per candidate.
 - **Full-grid word uniqueness**: Prevents duplicate words across the entire puzzle, including non-intersecting slots.
 - **Random restarts & deterministic seeds**: `--attempt-time` restarts out of heavy-tailed dead ends; `--seed` guarantees cross-platform reproducible fills.
@@ -19,21 +20,39 @@ Fast Rust crossword grid generator tailored for **Rebusache** (Romanian daily cr
 # Build release binary
 cargo build --release
 
-# Easy daily puzzle (5x5, common words, ASCII-folded, JSON output)
+# Easy daily puzzle (5x5 procedural grid, common Romanian words, JSON output)
+./target/release/xwords \
+  --generate 5x5 \
+  -w ro_dex_080 \
+  --seed 20261226 \
+  -f json -l
+
+# Normal daily puzzle (8x8 procedural grid)
+./target/release/xwords \
+  --generate 8x8 \
+  -w ro_dex_080 \
+  --seed 20261226 \
+  --attempt-time 5 --max-time 30 \
+  -f json -o normal.json -l
+
+# Hard daily puzzle (11x11 procedural grid)
+./target/release/xwords \
+  --generate 11x11 \
+  -w ro_dex_080 \
+  --seed 20261226 \
+  --attempt-time 5 --max-time 60 \
+  -f json -o hard.json -l
+
+# Inspect a procedurally generated template without filling it
+./target/release/xwords --generate 8x8 --template-only --seed 42 -l
+
+# Or fill an explicit template file (optionally ASCII-folded with --fold-diacritics)
 ./target/release/xwords \
   -i grids/starlet/puzzle_day_1_a.txt \
   -w ro_dex_080 \
   --fold-diacritics \
   --seed 20261226 \
   -f json -l
-
-# Medium/Hard puzzle with automatic restarts (5s per attempt, 30s total)
-./target/release/xwords \
-  -i grids/20201005_empty.txt \
-  -w ro_dex_050 \
-  --fold-diacritics \
-  --random --attempt-time 5 --max-time 30 \
-  -f json -o puzzle.json -l
 
 # Precompile a .txt wordlist into a fast .bincode trie (optionally ASCII-folded)
 ./target/release/xwords --build-trie words/ro_dex_080.txt --fold-diacritics

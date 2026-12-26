@@ -4,67 +4,58 @@
   "title": "Rebusache Ușor — 26 Dec 2026",
   "author": "Rebusache",
   "copyright": "2026 Rebusache",
-  "width": 6,
-  "height": 6,
-  "seed": 44,
+  "width": 5,
+  "height": 5,
+  "seed": 12,
   "words_source": "ro_dex_080",
   "fold_diacritics": false,
   "grid": [
-    "..GROS",
-    "OBROC.",
-    "FRAZĂ.",
-    ".AVERE",
-    ".VOTIV",
-    "PARĂ.."
+    "..SUC",
+    "ASPRI",
+    "SCUZA",
+    "TANIN",
+    "MIE.."
   ],
   "across": [
     {
       "number": 1,
       "row": 0,
       "col": 2,
-      "length": 4,
-      "answer": "GROS",
-      "clue": "Opusul lui subțire."
+      "length": 3,
+      "answer": "SUC",
+      "clue": "Lichid obținut prin stoarcerea fructelor sau legumelor."
     },
     {
       "number": 4,
       "row": 1,
       "col": 0,
       "length": 5,
-      "answer": "OBROC",
-      "clue": "Vechi vas cilindric folosit la măsurat grânele."
+      "answer": "ASPRI",
+      "clue": "Severi, neîndurători sau zgrunțuroși la pipăit."
     },
     {
       "number": 6,
       "row": 2,
       "col": 0,
       "length": 5,
-      "answer": "FRAZĂ",
-      "clue": "Enunț format din două sau mai multe propoziții."
+      "answer": "SCUZA",
+      "clue": "A ierta o greșeală ori a motiva o lipsă."
     },
     {
       "number": 7,
       "row": 3,
-      "col": 1,
-      "length": 5,
-      "answer": "AVERE",
-      "clue": "Totalitatea bunurilor și bogățiilor cuiva."
-    },
-    {
-      "number": 9,
-      "row": 4,
-      "col": 1,
-      "length": 5,
-      "answer": "VOTIV",
-      "clue": "Închinat unei divinități ca împlinire a unei făgăduințe."
-    },
-    {
-      "number": 10,
-      "row": 5,
       "col": 0,
-      "length": 4,
-      "answer": "PARĂ",
-      "clue": "Fruct dulce și zemos, cu formă alungită."
+      "length": 5,
+      "answer": "TANIN",
+      "clue": "Substanță vegetală astringentă din vinul roșu și scoarța copacilor."
+    },
+    {
+      "number": 8,
+      "row": 4,
+      "col": 0,
+      "length": 3,
+      "answer": "MIE",
+      "clue": "Numărul egal cu zece sute."
     }
   ],
   "down": [
@@ -72,49 +63,41 @@
       "number": 1,
       "row": 0,
       "col": 2,
-      "length": 6,
-      "answer": "GRAVOR",
-      "clue": "Artist care sapă desene în metal, lemn sau piatră."
+      "length": 5,
+      "answer": "SPUNE",
+      "clue": "A rosti, a zice sau a povesti ceva."
     },
     {
       "number": 2,
       "row": 0,
       "col": 3,
-      "length": 6,
-      "answer": "ROZETĂ",
-      "clue": "Ornament circular în formă de floare, întâlnit și pe vitralii gotice."
+      "length": 4,
+      "answer": "URZI",
+      "clue": "A întinde firele pentru țesut; fig., a pune la cale un plan."
     },
     {
       "number": 3,
       "row": 0,
       "col": 4,
-      "length": 5,
-      "answer": "OCĂRI",
-      "clue": "A certa aspru, a dojeni cu vorbe grele."
+      "length": 4,
+      "answer": "CIAN",
+      "clue": "Nuanță de albastru-verzui folosită în tipografie (CMYK)."
     },
     {
       "number": 4,
       "row": 1,
       "col": 0,
-      "length": 2,
-      "answer": "OF",
-      "clue": "Interjecție care exprimă un oftat sau o durere."
+      "length": 4,
+      "answer": "ASTM",
+      "clue": "Afecțiune respiratorie manifestată prin crize de sufocare."
     },
     {
       "number": 5,
       "row": 1,
       "col": 1,
-      "length": 5,
-      "answer": "BRAVA",
-      "clue": "A înfrunta cu curaj un pericol sau a face pe grozavul."
-    },
-    {
-      "number": 8,
-      "row": 3,
-      "col": 5,
-      "length": 2,
-      "answer": "EV",
-      "clue": "Epocă istorică îndelungată (de pildă, cel Mediu)."
+      "length": 4,
+      "answer": "SCAI",
+      "clue": "Plantă spinoasă care se prinde ușor de haine."
     }
   ]
 }

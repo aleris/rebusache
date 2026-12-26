@@ -4,118 +4,101 @@
   "title": "Rebusache Normal — 26 Dec 2026",
   "author": "Rebusache",
   "copyright": "2026 Rebusache",
-  "width": 9,
-  "height": 9,
-  "seed": 202,
+  "width": 8,
+  "height": 8,
+  "seed": 20,
   "words_source": "ro_dex_080",
   "fold_diacritics": false,
   "grid": [
-    "CIURECHI.",
-    "ALLEGRO..",
-    "NISCAI...",
-    "ACT.LENEȘ",
-    "VIER.RUPE",
-    "ATRIU.MON",
-    "...DIBĂCI",
-    "..NATURAL",
-    ".MATAHALĂ"
+    "TRASA...",
+    "RENOVAT.",
+    "APUCARE.",
+    "PAL.TEXT",
+    "ARAP.STA",
+    ".ARESTUI",
+    ".TEROARE",
+    "...SITAR"
   ],
   "across": [
     {
       "number": 1,
       "row": 0,
       "col": 0,
-      "length": 8,
-      "answer": "CIURECHI",
-      "clue": "Colțunași tradiționali umpluți cu brânză, carne sau dulceață."
+      "length": 5,
+      "answer": "TRASA",
+      "clue": "A desena linii pe o schiță sau a fixa direcția unui drum."
     },
     {
-      "number": 8,
+      "number": 6,
       "row": 1,
       "col": 0,
       "length": 7,
-      "answer": "ALLEGRO",
-      "clue": "Indicație muzicală pentru un tempo vioi și alert."
+      "answer": "RENOVAT",
+      "clue": "Refăcut, modernizat și adus la stare nouă."
     },
     {
       "number": 9,
       "row": 2,
       "col": 0,
-      "length": 6,
-      "answer": "NISCAI",
-      "clue": "Pronume nehotărât popular cu sensul de «niște», «câțiva»."
+      "length": 7,
+      "answer": "APUCARE",
+      "clue": "Acțiunea de a prinde cu mâna sau de a porni o treabă."
     },
     {
       "number": 10,
       "row": 3,
       "col": 0,
       "length": 3,
-      "answer": "ACT",
-      "clue": "Document oficial sau diviziune a unei piese de teatru."
+      "answer": "PAL",
+      "clue": "Lipsit de culoare, palid (poetic); placă din așchii lemnoase."
     },
     {
       "number": 11,
       "row": 3,
       "col": 4,
-      "length": 5,
-      "answer": "LENEȘ",
-      "clue": "Fără chef de muncă; mamifer arboricol sud-american foarte încet."
+      "length": 4,
+      "answer": "TEXT",
+      "clue": "Conținutul scris al unei cărți, al unui articol sau mesaj."
+    },
+    {
+      "number": 13,
+      "row": 4,
+      "col": 0,
+      "length": 4,
+      "answer": "ARAP",
+      "clue": "Denumire veche, din basme și balade, pentru un om cu pielea închisă la culoare."
     },
     {
       "number": 15,
       "row": 4,
-      "col": 0,
-      "length": 4,
-      "answer": "VIER",
-      "clue": "Porc mascul reproducător."
+      "col": 5,
+      "length": 3,
+      "answer": "STA",
+      "clue": "A rămâne pe loc, a nu se mișca sau a locui undeva."
     },
     {
-      "number": 17,
-      "row": 4,
-      "col": 5,
-      "length": 4,
-      "answer": "RUPE",
-      "clue": "A sfâșia sau a desprinde cu forța."
+      "number": 16,
+      "row": 5,
+      "col": 1,
+      "length": 7,
+      "answer": "ARESTUI",
+      "clue": "A reține și a închide pe cineva în baza unui mandat (formă învechită)."
     },
     {
       "number": 18,
-      "row": 5,
-      "col": 0,
-      "length": 5,
-      "answer": "ATRIU",
-      "clue": "Curte interioară romană; una dintre camerele superioare ale inimii."
-    },
-    {
-      "number": 20,
-      "row": 5,
-      "col": 6,
-      "length": 3,
-      "answer": "MON",
-      "clue": "Veche monedă japoneză; limbă vorbită în Myanmar."
-    },
-    {
-      "number": 21,
       "row": 6,
-      "col": 3,
-      "length": 6,
-      "answer": "DIBĂCI",
-      "clue": "A găsi cu iscusință, a nimeri pe dibuite."
-    },
-    {
-      "number": 23,
-      "row": 7,
-      "col": 2,
-      "length": 7,
-      "answer": "NATURAL",
-      "clue": "Firesc, neartificial, provenit din natură."
-    },
-    {
-      "number": 24,
-      "row": 8,
       "col": 1,
-      "length": 8,
-      "answer": "MATAHALĂ",
-      "clue": "Ființă sau obiect de dimensiuni uriașe, greoi."
+      "length": 7,
+      "answer": "TEROARE",
+      "clue": "Spaimă profundă, groază provocată prin violență sau intimidare."
+    },
+    {
+      "number": 19,
+      "row": 7,
+      "col": 3,
+      "length": 5,
+      "answer": "SITAR",
+      "clue": "Meșteșugar care face site; pasăre de pădure cu cioc lung și subțire."
     }
   ],
   "down": [
@@ -123,113 +106,81 @@
       "number": 1,
       "row": 0,
       "col": 0,
-      "length": 6,
-      "answer": "CANAVA",
-      "clue": "Țesătură rară cu ochiuri pătrate, folosită ca suport pentru broderii."
+      "length": 5,
+      "answer": "TRAPA",
+      "clue": "A merge la trap (despre cai) sau a alerga în pas săltat."
     },
     {
       "number": 2,
       "row": 0,
       "col": 1,
-      "length": 6,
-      "answer": "ILICIT",
-      "clue": "Interzis de lege, ilegal."
+      "length": 7,
+      "answer": "REPARAT",
+      "clue": "Dres, pus din nou în stare de funcționare."
     },
     {
       "number": 3,
       "row": 0,
       "col": 2,
-      "length": 6,
-      "answer": "ULSTER",
-      "clue": "Palton lung și amplu, cu cordon, din stofă groasă."
+      "length": 7,
+      "answer": "ANULARE",
+      "clue": "Desființarea unui act, a unei decizii sau a unei rezervări."
     },
     {
       "number": 4,
       "row": 0,
       "col": 3,
       "length": 3,
-      "answer": "REC",
-      "clue": "Simbol pe aparatele audio-video pentru înregistrare."
+      "answer": "SOC",
+      "clue": "Arbust cu flori albe aromate, folosite la socată."
     },
     {
       "number": 5,
       "row": 0,
       "col": 4,
       "length": 4,
-      "answer": "EGAL",
-      "clue": "Același ca valoare, mărime sau drepturi."
-    },
-    {
-      "number": 6,
-      "row": 0,
-      "col": 5,
-      "length": 5,
-      "answer": "CRIER",
-      "clue": "Variantă populară și arhaică pentru «creier»."
+      "answer": "AVAT",
+      "clue": "Pește răpitor argintiu de apă dulce, din familia crapului."
     },
     {
       "number": 7,
-      "row": 0,
+      "row": 1,
+      "col": 5,
+      "length": 7,
+      "answer": "ARESTAT",
+      "clue": "Lipsit de libertate și reținut de autorități."
+    },
+    {
+      "number": 8,
+      "row": 1,
       "col": 6,
-      "length": 2,
-      "answer": "HO",
-      "clue": "Strigăt cu care se opresc caii sau boii."
+      "length": 7,
+      "answer": "TEXTURA",
+      "clue": "A da o suprafață sau o structură tactilă unui material."
     },
     {
       "number": 12,
       "row": 3,
-      "col": 6,
-      "length": 6,
-      "answer": "NUMĂRA",
-      "clue": "A socoti pe rând: unu, doi, trei..."
-    },
-    {
-      "number": 13,
-      "row": 3,
       "col": 7,
-      "length": 6,
-      "answer": "EPOCAL",
-      "clue": "De importanță istorică deosebită, memorabil."
+      "length": 5,
+      "answer": "TAIER",
+      "clue": "Farfurie mare, platou (învechit); costum feminin din sacou și fustă."
     },
     {
       "number": 14,
-      "row": 3,
-      "col": 8,
-      "length": 6,
-      "answer": "ȘENILĂ",
-      "clue": "Bandă metalică articulată care înlocuiește roțile la tancuri sau tractoare."
-    },
-    {
-      "number": 16,
       "row": 4,
       "col": 3,
-      "length": 5,
-      "answer": "RIDAT",
-      "clue": "Brăzdat de cute fine ale pielii."
+      "length": 4,
+      "answer": "PERS",
+      "clue": "Locuitor al Persiei antice."
     },
     {
-      "number": 19,
+      "number": 17,
       "row": 5,
       "col": 4,
-      "length": 4,
-      "answer": "UITA",
-      "clue": "A nu-și mai aminti sau a privi cu atenție."
-    },
-    {
-      "number": 22,
-      "row": 6,
-      "col": 5,
       "length": 3,
-      "answer": "BUH",
-      "clue": "Zvon, faimă (îndeosebi rea); buhă, bufniță."
-    },
-    {
-      "number": 23,
-      "row": 7,
-      "col": 2,
-      "length": 2,
-      "answer": "NA",
-      "clue": "Interjecție familiară («poftim!», «ia!»); simbolul chimic al sodiului."
+      "answer": "SOI",
+      "clue": "Varietate de plante cultivate; fel, speță."
     }
   ]
 }

@@ -4,24 +4,24 @@
     "2026-12-26": {
       "easy": {
         "file": "puzzles/2026-12-26/easy.json",
-        "width": 6,
-        "height": 6,
-        "wordCount": 12,
-        "letterCount": 28
+        "width": 5,
+        "height": 5,
+        "wordCount": 10,
+        "letterCount": 21
       },
       "normal": {
         "file": "puzzles/2026-12-26/normal.json",
-        "width": 9,
-        "height": 9,
-        "wordCount": 26,
-        "letterCount": 66
+        "width": 8,
+        "height": 8,
+        "wordCount": 20,
+        "letterCount": 52
       },
       "hard": {
         "file": "puzzles/2026-12-26/hard.json",
-        "width": 10,
-        "height": 10,
-        "wordCount": 34,
-        "letterCount": 90
+        "width": 11,
+        "height": 11,
+        "wordCount": 40,
+        "letterCount": 96
       }
     }
   }
