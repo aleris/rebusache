@@ -12,5 +12,10 @@
 .idea/
 .vscode/
 
+# Secrets / local pipeline env & caches
+.env
+.env.local
+.cache/
+
 # Profiling
 flamegraph*.svg
