@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { Direction, SavedCell } from '../types/puzzle';
 import type { CellCoord, GridModel } from '../lib/crossword';
 import { ALT_DIACRITIC_MAP, normalizeRomanianChar } from '../lib/romanian';
@@ -9,8 +9,11 @@ interface CrosswordGridProps {
   activeCell: CellCoord;
   direction: Direction;
   activeWordKey?: string;
+  hoveredWordKeys: ReadonlySet<string>;
+  hoveredCell: CellCoord | null;
   focusTrigger: number;
   onSelectCell: (coord: CellCoord) => void;
+  onHoverCell: (coord: CellCoord | null) => void;
   onTypeLetter: (letter: string) => void;
   onBackspace: () => void;
   onDelete: () => void;
@@ -27,8 +30,11 @@ export const CrosswordGrid: React.FC<CrosswordGridProps> = ({
   activeCell,
   direction,
   activeWordKey,
+  hoveredWordKeys,
+  hoveredCell,
   focusTrigger,
   onSelectCell,
+  onHoverCell,
   onTypeLetter,
   onBackspace,
   onDelete,
@@ -140,10 +146,24 @@ export const CrosswordGrid: React.FC<CrosswordGridProps> = ({
     }
   };
 
-  const activeWord = activeWordKey ? model.wordsByKey[activeWordKey] : undefined;
-  const activeWordSet = new Set(
-    activeWord?.cells.map((c) => `${c.row},${c.col}`) ?? [],
-  );
+  const activeWordSet = useMemo(() => {
+    const activeWord = activeWordKey
+      ? model.wordsByKey[activeWordKey]
+      : undefined;
+    return new Set(activeWord?.cells.map((c) => `${c.row},${c.col}`) ?? []);
+  }, [activeWordKey, model]);
+
+  const hoveredWordCellSet = useMemo(() => {
+    const set = new Set<string>();
+    for (const key of hoveredWordKeys) {
+      const word = model.wordsByKey[key];
+      if (!word) continue;
+      for (const c of word.cells) {
+        set.add(`${c.row},${c.col}`);
+      }
+    }
+    return set;
+  }, [hoveredWordKeys, model]);
 
   const gridStyle = {
     '--cols': model.width,
@@ -179,6 +199,7 @@ export const CrosswordGrid: React.FC<CrosswordGridProps> = ({
         aria-label={`Grilă rebus ${model.width} pe ${model.height}, direcție ${
           direction === 'across' ? 'orizontal' : 'vertical'
         }`}
+        onPointerLeave={() => onHoverCell(null)}
       >
         {model.cells.map((row) =>
           row.map((cell) => {
@@ -189,6 +210,11 @@ export const CrosswordGrid: React.FC<CrosswordGridProps> = ({
                   className="grid-cell is-block"
                   role="gridcell"
                   aria-disabled="true"
+                  onPointerEnter={(e) => {
+                    if (e.pointerType !== 'touch') {
+                      onHoverCell(null);
+                    }
+                  }}
                 />
               );
             }
@@ -196,6 +222,11 @@ export const CrosswordGrid: React.FC<CrosswordGridProps> = ({
             const isActive =
               activeCell.row === cell.row && activeCell.col === cell.col;
             const inWord = activeWordSet.has(cell.key);
+            const isHoveredWord = hoveredWordCellSet.has(cell.key);
+            const isHoveredCell =
+              hoveredCell !== null &&
+              hoveredCell.row === cell.row &&
+              hoveredCell.col === cell.col;
             const saved = savedCells[cell.key];
             const status = saved?.status ?? 'normal';
             const value = saved?.value ?? '';
@@ -204,6 +235,8 @@ export const CrosswordGrid: React.FC<CrosswordGridProps> = ({
               'grid-cell',
               inWord ? 'in-word' : '',
               isActive ? 'is-active' : '',
+              isHoveredWord ? 'is-hover-word' : '',
+              isHoveredCell ? 'is-hover-cell' : '',
               value && status !== 'normal' ? `status-${status}` : '',
             ]
               .filter(Boolean)
@@ -215,6 +248,11 @@ export const CrosswordGrid: React.FC<CrosswordGridProps> = ({
                 className={classes}
                 role="gridcell"
                 aria-selected={isActive}
+                onPointerEnter={(e) => {
+                  if (e.pointerType !== 'touch') {
+                    onHoverCell({ row: cell.row, col: cell.col });
+                  }
+                }}
                 onClick={(e) => {
                   e.stopPropagation();
                   onSelectCell({ row: cell.row, col: cell.col });

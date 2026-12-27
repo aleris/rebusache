@@ -46,7 +46,7 @@ const DIFFICULTY_PRESETS = {
     attemptTime: 5,
     maxTime: 30,
     clueStyle:
-      'Definiții clare, accesibile, prietenoase, pentru nivelul UȘOR (vocabular cotidian, fără formulări excesiv de criptice).',
+      'UȘOR: definiții directe, familiare, pe sensul cel mai cunoscut al cuvântului.',
   },
   normal: {
     size: '8x8',
@@ -55,7 +55,7 @@ const DIFFICULTY_PRESETS = {
     attemptTime: 5,
     maxTime: 45,
     clueStyle:
-      'Definiții clasice de gazetă de rebus, nivelul NORMAL: concise, precise, variate și elegante.',
+      'NORMAL: definiții clasice de rebus, concise, precise și variate.',
   },
   hard: {
     size: '11x11',
@@ -64,7 +64,7 @@ const DIFFICULTY_PRESETS = {
     attemptTime: 5,
     maxTime: 60,
     clueStyle:
-      'Definiții pentru nivelul GREU: mai rafinate, nuanțate sau culturale/enciclopedice, dar corecte, fair și lipsite de ambiguitate.',
+      'GREU: definiții rafinate, nuanțate sau culturale, dar corecte și fără ambiguitate.',
   },
 };
 
@@ -227,9 +227,9 @@ Usage:
   node scripts/generate-puzzles.mjs [options]
 
 Batch Generation Options:
-  --start <YYYY-MM-DD>      First date to generate (default: today, or day after latest with --continue)
-  --continue                Start from the day after the latest existing date in index.json
-  --days <N>                Number of days to generate (default: 1)
+  --start <YYYY-MM-DD>      First date to generate (default: today; overrides --continue)
+  --continue                Backfill missing puzzles, then generate new days after the latest date in index.json
+  --days <N>                Number of days to generate (default: 1); with --continue, new days after the latest
   --end <YYYY-MM-DD>        Inclusive end date (alternative to --days)
   --difficulties <csv>      Comma-separated list: easy,normal,hard (default: easy,normal,hard)
   --force                   Overwrite existing puzzles instead of skipping them
@@ -880,20 +880,29 @@ function extractJsonObject(rawText) {
 function validateClue(clueRaw, answer) {
   if (typeof clueRaw !== 'string') return { ok: false, reason: 'lipsă' };
   let clue = normalizeRomanianText(clueRaw).replace(/^["„”]+|["„”]+$/g, '').trim();
-  if (clue.length < 4) {
-    return { ok: false, reason: 'prea scurtă' };
+  if (/^(?:tbd|todo|\.{2,}|…+|definiție pentru)/i.test(clue)) {
+    return { ok: false, reason: 'placeholder — scrie o definiție reală', rejectedClue: clue };
   }
-  if (/^(tbd|todo|\.\.\.|definiție pentru)/i.test(clue)) {
-    return { ok: false, reason: 'placeholder' };
+  if (clue.length < 4) {
+    return { ok: false, reason: 'prea scurtă', rejectedClue: clue };
+  }
+  if (/^(?:v\.|vz\.?|vezi)\s+/i.test(clue)) {
+    return { ok: false, reason: 'trimitere de dicționar', rejectedClue: clue };
   }
 
-  // Ensure the answer word does not appear verbatim as a standalone word inside the clue
-  const foldedClue = foldRomanian(clue);
+  // Ensure the answer (or a diacritic-folded variant) does not appear as a standalone word inside the clue
   const foldedAnswer = foldRomanian(answer);
-  const escaped = foldedAnswer.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const wordRegex = new RegExp(`(^|[^A-Z])${escaped}($|[^A-Z])`);
-  if (foldedAnswer.length >= 3 && wordRegex.test(foldedClue)) {
-    return { ok: false, reason: 'conține cuvântul-răspuns' };
+  if (foldedAnswer.length >= 3) {
+    const tokens = clue.match(/\p{L}+/gu) || [];
+    const matchedToken = tokens.find((tok) => foldRomanian(tok) === foldedAnswer);
+    if (matchedToken) {
+      return {
+        ok: false,
+        reason: `conține cuvântul interzis „${matchedToken}”`,
+        forbiddenToken: matchedToken,
+        rejectedClue: clue,
+      };
+    }
   }
 
   // Capitalize first letter and ensure clean sentence ending
@@ -907,50 +916,67 @@ function validateClue(clueRaw, answer) {
   return { ok: true, clue };
 }
 
-function buildCluePrompts(slots, difficulty, { repairNotes = null, dexDefinitions = null, dexMode = 'off' } = {}) {
+function buildCluePrompts(slots, difficulty, { repairHistory = null, dexDefinitions = null, dexMode = 'off' } = {}) {
   const preset = DIFFICULTY_PRESETS[difficulty];
+  const isRepair = Boolean(repairHistory && repairHistory.size > 0);
 
   const groundingRules = [];
   if (dexMode === 'prefetch') {
     groundingRules.push(
-      '5. Pentru cuvintele care au atașat un extras din DEX (dexonline.ro), folosește-l ca sursă factuală de adevăr: nu inventa sensuri false, dar reformulează elegant în stil de rebus fără a copia abrevieri tehnice de dicționar (ex. „s. m.”, „vb. IV”, „Tranz.”, „Pr.:”, etimologii „Din ...”).',
+      '5. Folosește glosa DEX atașată ca sursă factuală; dacă sunt mai multe sensuri, alege-l pe cel mai familiar și reformulează natural, fără abrevieri tehnice.',
     );
   } else if (dexMode === 'tool') {
     groundingRules.push(
-      '5. Ai acces la unealta `get_dex_definitions` (conectată la dexonline.ro). ÎNAINTE de a scrie definițiile finale, apelează `get_dex_definitions` (grupând mai multe cuvinte într-un singur apel) pentru cuvintele rare, regionale, scurte, arhaice sau despre al căror sens exact nu ești 100% sigur. Reformulează definițiile din DEX în stil natural de rebus, fără abrevieri tehnice de dicționar.',
+      '5. Apelează `get_dex_definitions` (grupând cuvintele într-un singur apel) pentru cuvintele rare, regionale, scurte, arhaice sau nesigure înainte de a scrie JSON-ul final. Reformulează natural, fără abrevieri tehnice.',
     );
   }
 
   const systemPrompt = [
-    'Ești redactor experimentat de rebusuri și cuvinte încrucișate în limba română (pentru gazeta „Rebusache”).',
-    `Stilul cerut: ${preset.clueStyle}`,
-    'Reguli stricte:',
-    '1. Scrie definiții corecte, naturale și concise în limba română (de obicei 4–14 cuvinte), cu diacritice românești corecte (ă, â, î, ș, ț — cu virgulă dedesubt, nu sedilă).',
-    '2. NU include NICIODATĂ cuvântul-răspuns (sau o formă evidentă din aceeași familie lexicală) în definiție.',
-    '3. Respectă forma gramaticală a răspunsului: infinitiv pentru verbe la infinitiv, plural pentru substantive/adjective la plural, indică regionalismele/arhaismul/abrevierea când este cazul.',
-    '4. Răspunde STRICT cu un obiect JSON valid care mapează fiecare cod de poziție (ex. "A1", "D2") la definiția sa ca șir de caractere. Nu adăuga niciun text în afara obiectului JSON.',
+    'Ești redactor de rebusuri în limba română („Rebusache”).',
+    `Nivel: ${preset.clueStyle}`,
+    'Reguli:',
+    '1. Definiții concise (3–12 cuvinte), cu diacritice corecte (ă, â, î, ș, ț — cu virgulă). Fără introduceri de tip „Cuvânt care înseamnă”.',
+    '2. NU folosi cuvântul-răspuns, variante fără/cu alte diacritice sau cuvinte evidente din aceeași familie lexicală (ex.: pentru „PĂȘI” nu folosi „pași”; pentru „PIUA” nu folosi „piuă”; pentru „URMA” nu folosi „urmă”).',
+    '3. Respectă forma gramaticală (infinitiv (ex. „A alerga”), plural, genul exact). Exprimă natural registrul (înv., reg., rar) fără etichete brute de dicționar precum „(pop. și fam.)”, „(rar)”, „s. f.”, „vb. IV”.',
+    '4. Răspunde STRICT cu un obiect JSON valid având exact cheile cerute și definițiile ca string.',
     ...groundingRules,
   ].join('\n');
 
   const lines = slots.map((s) => {
-    const note = repairNotes?.get(s.id)
-      ? ` [ATENȚIE: încercarea anterioară a eșuat: ${repairNotes.get(s.id)}]`
-      : '';
+    const history = repairHistory?.get(s.id);
     const dexKey = normalizeRomanianText(s.answer).toLocaleLowerCase('ro-RO');
     const dexEntry = dexDefinitions?.get(dexKey);
-    const dexText = dexEntry ? formatDexEntryForPrompt(dexEntry) : null;
-    if (dexText) {
-      return `- ${s.id}: ${s.answer} (${s.length} litere)${note}\n  DEX: ${dexText}`;
+    const dexText = dexEntry
+      ? formatDexEntryForPrompt(dexEntry, { maxChars: 220, answer: s.answer })
+      : null;
+
+    let line = dexText ? `- ${s.id}: ${s.answer} — ${dexText}` : `- ${s.id}: ${s.answer}`;
+    if (history && history.length > 0) {
+      const last = history[history.length - 1];
+      const forbiddenList = [...new Set(history.map((h) => h.forbiddenToken).filter(Boolean))];
+      const parts = [];
+      if (last.rejectedClue) {
+        parts.push(`Respinsă: „${last.rejectedClue}” (${last.reason})`);
+      } else {
+        parts.push(`Respinsă: ${last.reason}`);
+      }
+      if (forbiddenList.length > 0) {
+        parts.push(`NU folosi: ${forbiddenList.map((t) => `„${t}”`).join(', ')}`);
+      }
+      line += `\n  [${parts.join(' | ')}]`;
     }
-    return `- ${s.id}: ${s.answer} (${s.length} litere)${note}`;
+    return line;
   });
 
+  const header = isRepair
+    ? `Corectează definițiile respinse (${preset.label}):`
+    : `Scrie definiții de rebus (${preset.label}) pentru:`;
+
   const userPrompt = [
-    `Generează definiții în limba română pentru următoarele ${slots.length} cuvinte dintr-un rebus de nivel ${preset.label}:`,
+    header,
     ...lines,
     '',
-    'Returnează doar obiectul JSON, de forma:',
-    '{"A1": "Definiția pentru A1.", "D1": "Definiția pentru D1."}',
+    'Returnează doar obiectul JSON cu definiția completă în limba română pentru fiecare cod din listă.',
   ].join('\n');
 
   return { systemPrompt, userPrompt };
@@ -987,7 +1013,7 @@ async function handleDexToolCall(call, dexClient) {
   for (const w of rawWords) {
     const key = normalizeRomanianText(String(w)).toLocaleLowerCase('ro-RO');
     const entry = results.get(key);
-    out[w] = formatDexEntryForPrompt(entry) || 'Nu a fost găsit în dexonline.ro.';
+    out[w] = formatDexEntryForPrompt(entry, { maxChars: 220, answer: w }) || 'Nu a fost găsit în dexonline.ro.';
   }
   return JSON.stringify({ definitions: out });
 }
@@ -1051,12 +1077,15 @@ async function fillCluesForPuzzle(puzzle, llmClient, { skipLlm, dexClient, dexMo
     dexDefinitions = await dexClient.lookupMany(slots.map((s) => s.answer));
   }
 
+  const MAX_CLUE_ROUNDS = 4;
   const resolvedClues = new Map();
   let pending = slots;
-  let repairNotes = null;
+  const repairHistory = new Map();
 
-  for (let round = 1; round <= 3 && pending.length > 0; round++) {
-    const batches = chunkArray(pending, Math.max(1, batchSize));
+  for (let round = 1; round <= MAX_CLUE_ROUNDS && pending.length > 0; round++) {
+    const roundBatchSize =
+      round === 1 ? Math.max(1, batchSize) : Math.max(1, Math.min(batchSize, round === 2 ? 5 : 3));
+    const batches = chunkArray(pending, roundBatchSize);
     const jsonMap = {};
 
     for (let bIdx = 0; bIdx < batches.length; bIdx++) {
@@ -1064,7 +1093,7 @@ async function fillCluesForPuzzle(puzzle, llmClient, { skipLlm, dexClient, dexMo
       let batchResult;
       try {
         const { systemPrompt, userPrompt } = buildCluePrompts(batch, puzzle.difficulty, {
-          repairNotes,
+          repairHistory: round > 1 ? repairHistory : null,
           dexDefinitions,
           dexMode: effectiveDexMode,
         });
@@ -1096,7 +1125,6 @@ async function fillCluesForPuzzle(puzzle, llmClient, { skipLlm, dexClient, dexMo
     }
 
     const nextPending = [];
-    const nextNotes = new Map();
 
     for (const slot of pending) {
       // Accept exact slot id ("A1"), lowercase ("a1"), or exact answer word as fallback
@@ -1111,17 +1139,32 @@ async function fillCluesForPuzzle(puzzle, llmClient, { skipLlm, dexClient, dexMo
         resolvedClues.set(slot.id, check.clue);
       } else {
         nextPending.push(slot);
-        nextNotes.set(slot.id, check.reason);
+        const list = repairHistory.get(slot.id) ?? [];
+        list.push({
+          reason: check.reason,
+          rejectedClue: check.rejectedClue ?? null,
+          forbiddenToken: check.forbiddenToken ?? null,
+        });
+        repairHistory.set(slot.id, list);
       }
     }
 
     pending = nextPending;
-    repairNotes = nextNotes;
   }
 
   if (pending.length > 0) {
-    const failedSummary = pending.map((s) => `${s.id}(${s.answer})`).join(', ');
-    throw new Error(`LLM failed to produce valid clues after 3 rounds for: ${failedSummary}`);
+    const failedSummary = pending
+      .map((s) => {
+        const history = repairHistory.get(s.id);
+        const last = history?.[history.length - 1];
+        if (!last) return `${s.id}(${s.answer})`;
+        const snippet = last.rejectedClue ? ` -> „${last.rejectedClue.slice(0, 80)}”` : '';
+        return `${s.id}(${s.answer}: ${last.reason}${snippet})`;
+      })
+      .join(', ');
+    throw new Error(
+      `LLM failed to produce valid clues after ${MAX_CLUE_ROUNDS} rounds for: ${failedSummary}`,
+    );
   }
 
   for (const s of slots) {
@@ -1293,50 +1336,122 @@ async function main() {
   const manifest = loadManifest(opts.outputDir, opts.obfKey);
   const existingDates = Object.keys(manifest.days).sort();
 
-  // Determine start & end dates
-  let startDate = opts.start;
-  if (!startDate) {
-    if (opts.continueFromLatest && existingDates.length > 0) {
-      startDate = addDaysIso(existingDates[existingDates.length - 1], 1);
-    } else {
-      startDate = localIsoDate();
-    }
-  }
-  parseIsoDateStrict(startDate);
-
-  let endDate = opts.end;
-  if (endDate) {
-    parseIsoDateStrict(endDate);
-  } else {
-    const numDays = opts.days !== null ? opts.days : 1;
-    if (!Number.isInteger(numDays) || numDays < 1) {
-      throw new Error(`--days must be a positive integer (got ${opts.days}).`);
-    }
-    endDate = addDaysIso(startDate, numDays - 1);
-  }
-
-  const dates = enumerateDates(startDate, endDate);
-
-  // Build work queue
+  const isContinue = opts.continueFromLatest && !opts.start;
   const tasks = [];
   let skippedExisting = 0;
-  for (const date of dates) {
-    for (const difficulty of opts.difficulties) {
-      const existing = manifest.days[date]?.[difficulty];
-      const existingFileOk =
-        existing && existsSync(resolvePublicFile(opts.outputDir, existing.file));
-      if (!opts.force && existingFileOk) {
-        skippedExisting++;
-        continue;
+  let rangeStart = null;
+  let rangeEnd = null;
+  let rangeDays = 0;
+  let backfillDays = 0;
+  let backfillCount = 0;
+
+  const existingFileFor = (date, difficulty) => {
+    const existing = manifest.days[date]?.[difficulty];
+    return existing && existsSync(resolvePublicFile(opts.outputDir, existing.file))
+      ? existing
+      : null;
+  };
+
+  if (isContinue) {
+    // Extension starts the day after the latest scheduled date.
+    const extensionStart =
+      existingDates.length > 0
+        ? addDaysIso(existingDates[existingDates.length - 1], 1)
+        : localIsoDate();
+    parseIsoDateStrict(extensionStart);
+
+    let extensionEnd;
+    if (opts.end) {
+      parseIsoDateStrict(opts.end);
+      extensionEnd = opts.end;
+    } else {
+      const numDays = opts.days !== null ? opts.days : 1;
+      if (!Number.isInteger(numDays) || numDays < 1) {
+        throw new Error(`--days must be a positive integer (got ${opts.days}).`);
       }
-      tasks.push({ date, difficulty });
+      extensionEnd = addDaysIso(extensionStart, numDays - 1);
+    }
+
+    const extensionDates =
+      extensionEnd < extensionStart ? [] : enumerateDates(extensionStart, extensionEnd);
+    rangeStart = extensionStart;
+    rangeEnd = extensionEnd;
+    rangeDays = extensionDates.length;
+
+    // Backfill missing difficulty slots on existing dates (gaps left by failures/interrupts).
+    const backfillDates = new Set();
+    for (const date of existingDates) {
+      if (opts.end && date > opts.end) continue;
+      for (const difficulty of opts.difficulties) {
+        if (!existingFileFor(date, difficulty)) {
+          tasks.push({ date, difficulty });
+          backfillDates.add(date);
+        }
+      }
+    }
+    backfillDays = backfillDates.size;
+    backfillCount = tasks.length;
+
+    for (const date of extensionDates) {
+      for (const difficulty of opts.difficulties) {
+        tasks.push({ date, difficulty });
+      }
+    }
+  } else {
+    // Determine start & end dates
+    const startDate = opts.start ?? localIsoDate();
+    parseIsoDateStrict(startDate);
+
+    let endDate = opts.end;
+    if (endDate) {
+      parseIsoDateStrict(endDate);
+    } else {
+      const numDays = opts.days !== null ? opts.days : 1;
+      if (!Number.isInteger(numDays) || numDays < 1) {
+        throw new Error(`--days must be a positive integer (got ${opts.days}).`);
+      }
+      endDate = addDaysIso(startDate, numDays - 1);
+    }
+
+    const dates = enumerateDates(startDate, endDate);
+    rangeStart = startDate;
+    rangeEnd = endDate;
+    rangeDays = dates.length;
+
+    // Build work queue
+    for (const date of dates) {
+      for (const difficulty of opts.difficulties) {
+        const existingFileOk = existingFileFor(date, difficulty);
+        if (!opts.force && existingFileOk) {
+          skippedExisting++;
+          continue;
+        }
+        tasks.push({ date, difficulty });
+      }
     }
   }
 
   console.log('=== Rebusache Puzzle Generation Pipeline ===');
-  console.log(`Date range   : ${startDate} .. ${endDate} (${dates.length} day(s))`);
+  if (isContinue) {
+    if (backfillDays > 0) {
+      console.log(
+        `Backfill     : ${backfillCount} missing puzzle(s) on ${backfillDays} existing day(s)`,
+      );
+    }
+    console.log(
+      rangeDays > 0
+        ? `New days     : ${rangeStart} .. ${rangeEnd} (${rangeDays} day(s))`
+        : `New days     : none (--end ${opts.end} is before ${rangeStart})`,
+    );
+  } else {
+    console.log(`Date range   : ${rangeStart} .. ${rangeEnd} (${rangeDays} day(s))`);
+  }
   console.log(`Difficulties : ${opts.difficulties.join(', ')}`);
-  console.log(`To generate  : ${tasks.length} puzzle(s) (${skippedExisting} already exist, skipped)`);
+  console.log(
+    isContinue
+      ? `To generate  : ${tasks.length} puzzle(s)`
+      : `To generate  : ${tasks.length} puzzle(s) (${skippedExisting} already exist, skipped)`,
+  );
   console.log(
     `LLM          : ${opts.skipLlm ? 'DISABLED (--skip-llm)' : `${opts.model} @ ${opts.baseUrl}`}`,
   );
@@ -1452,7 +1567,9 @@ async function main() {
   const totalSec = ((Date.now() - startedAt) / 1000).toFixed(1);
   console.log('\n=== Summary ===');
   console.log(`Generated : ${succeeded}`);
-  console.log(`Skipped   : ${skippedExisting}`);
+  if (!isContinue) {
+    console.log(`Skipped   : ${skippedExisting}`);
+  }
   console.log(`Failed    : ${failed}`);
   if (dexClient) {
     const ds = dexClient.getStats();

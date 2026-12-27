@@ -26,6 +26,12 @@
   --cell-hl: #e3cb93;
   --cursor-ink: #1b1814;
 
+  /* Hover highlights (distinct from active selection & semantic states) */
+  --hover-word-hl: #e7e1ee;
+  --hover-cell-hl: #d9cfe4;
+  --hover-accent: #684b7a;
+  --hover-ring: rgba(104, 75, 122, 0.52);
+
   /* Letter semantic states */
   --draft-ink: #5a6774;
   --draft-dot: #6f7c8a;
@@ -946,10 +952,14 @@ a {
 
 /* ---------- Puzzle Screen (Newspaper Inside Page) ---------- */
 .puzzle-shell {
-  padding: 14px 16px 26px;
+  padding: 14px 16px 20px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
 }
 
 .puzzle-sheet {
+  flex: 1 0 auto;
   max-width: 1320px;
   padding: 14px 24px 20px;
   outline-offset: -6px;
@@ -1145,15 +1155,17 @@ a {
 
 /* Main 3-Column Newspaper Grid (Wide: Stage | Orizontal | Vertical) */
 .puzzle-layout {
-  flex: 1;
+  flex: 1 0 auto;
   width: 100%;
   display: grid;
   grid-template-columns: minmax(0, 1.08fr) minmax(440px, 1fr);
   gap: 22px;
-  align-items: start;
+  align-items: center;
+  align-content: center;
 }
 
 .puzzle-stage {
+  position: relative;
   container-type: inline-size;
   width: 100%;
   min-width: 0;
@@ -1168,24 +1180,27 @@ a {
   width: 100%;
   max-width: min(600px, 100%);
   display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 2px;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 2px 7px;
   background: transparent;
   border-top: 1px solid var(--rule);
   border-bottom: 1.5px solid var(--rule-strong);
-  min-height: 44px;
 }
 
-.active-clue-content {
-  flex: 1;
-  min-width: 0;
+.active-clue-header {
   display: flex;
-  align-items: baseline;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  font-family: var(--font-news-body);
-  font-size: 15px;
-  line-height: 1.38;
+  min-height: 26px;
+}
+
+.active-clue-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
 }
 
 .active-clue-badge {
@@ -1212,9 +1227,35 @@ a {
   line-height: 1;
 }
 
+.active-clue-dir {
+  font-family: var(--font-body);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.active-clue-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
 .active-clue-text {
+  width: 100%;
+  font-family: var(--font-news-body);
+  font-size: 15px;
+  line-height: 1.4;
+  height: calc(2 * 1.4em + 4px);
+  padding: 1px 2px 1px 0;
   color: var(--ink);
   font-weight: 500;
+  overflow-y: auto;
+  overflow-wrap: break-word;
+  scrollbar-width: thin;
 }
 
 /* Grid Container */
@@ -1245,7 +1286,7 @@ a {
     26px,
     min(
       calc((100cqi - 8px) / var(--cols)),
-      calc((100dvh - 245px) / var(--rows)),
+      calc((100dvh - 290px) / var(--rows)),
       50px
     ),
     50px
@@ -1271,7 +1312,7 @@ a {
   justify-content: center;
   cursor: pointer;
   overflow: hidden;
-  transition: background-color 0.08s ease;
+  transition: background-color 0.08s ease, box-shadow 0.08s ease;
 }
 
 /* Washed-out dark grey patterned letterpress block */
@@ -1307,7 +1348,38 @@ a {
   z-index: 2;
 }
 
-/* Status tint overlays (preserving active highlight clarity) */
+/* Hover word & cell highlights (distinct editorial plum-slate tint + inset ring) */
+.grid-cell.is-hover-word {
+  background: var(--hover-word-hl);
+  box-shadow: inset 0 0 0 1px var(--hover-ring);
+}
+
+.grid-cell.is-hover-cell {
+  background: var(--hover-cell-hl);
+  box-shadow: inset 0 0 0 1.5px var(--hover-accent);
+  z-index: 1;
+}
+
+.grid-cell.in-word.is-hover-word {
+  background: var(--word-hl);
+  box-shadow: inset 0 0 0 1.5px var(--hover-ring);
+}
+
+.grid-cell.in-word.is-hover-cell {
+  background: #e5d8c8;
+  box-shadow: inset 0 0 0 1.5px var(--hover-accent);
+  z-index: 1;
+}
+
+.grid-cell.is-active.is-hover-word {
+  background: var(--cell-hl);
+  box-shadow:
+    inset 0 0 0 1.5px var(--ink),
+    inset 0 0 0 3px var(--hover-ring);
+  z-index: 2;
+}
+
+/* Status tint overlays (preserving active & hover highlight clarity) */
 .grid-cell.status-correct {
   background: var(--ok-bg);
 }
@@ -1318,6 +1390,23 @@ a {
 
 .grid-cell.status-correct.is-active {
   background: #cce3d1;
+}
+
+.grid-cell.status-correct.is-hover-word {
+  background: #dbe8e4;
+  box-shadow: inset 0 0 0 1.5px var(--hover-ring);
+}
+
+.grid-cell.status-correct.is-hover-cell {
+  background: #cedfe0;
+  box-shadow: inset 0 0 0 1.5px var(--hover-accent);
+}
+
+.grid-cell.status-correct.is-active.is-hover-word {
+  background: #cce3d1;
+  box-shadow:
+    inset 0 0 0 1.5px var(--ink),
+    inset 0 0 0 3px var(--hover-ring);
 }
 
 .grid-cell.status-wrong {
@@ -1332,6 +1421,23 @@ a {
   background: #efc9c3;
 }
 
+.grid-cell.status-wrong.is-hover-word {
+  background: #f2dfe4;
+  box-shadow: inset 0 0 0 1.5px var(--hover-ring);
+}
+
+.grid-cell.status-wrong.is-hover-cell {
+  background: #ebd2dc;
+  box-shadow: inset 0 0 0 1.5px var(--hover-accent);
+}
+
+.grid-cell.status-wrong.is-active.is-hover-word {
+  background: #efc9c3;
+  box-shadow:
+    inset 0 0 0 1.5px var(--ink),
+    inset 0 0 0 3px var(--hover-ring);
+}
+
 .grid-cell.status-revealed {
   background: var(--reveal-bg);
 }
@@ -1342,6 +1448,23 @@ a {
 
 .grid-cell.status-revealed.is-active {
   background: #cadbed;
+}
+
+.grid-cell.status-revealed.is-hover-word {
+  background: #dce1f0;
+  box-shadow: inset 0 0 0 1.5px var(--hover-ring);
+}
+
+.grid-cell.status-revealed.is-hover-cell {
+  background: #cfd5ea;
+  box-shadow: inset 0 0 0 1.5px var(--hover-accent);
+}
+
+.grid-cell.status-revealed.is-active.is-hover-word {
+  background: #cadbed;
+  box-shadow:
+    inset 0 0 0 1.5px var(--ink),
+    inset 0 0 0 3px var(--hover-ring);
 }
 
 /* Top-left number + direction arrows (→ right of number, ↓ under number) */
@@ -1759,6 +1882,13 @@ a {
 
 /* Inline feedback toast */
 .status-toast {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
+  width: max-content;
+  max-width: min(560px, 100%);
   font-family: var(--font-news-body);
   font-size: 13.5px;
   font-weight: 600;
@@ -1794,10 +1924,9 @@ a {
 
 .clues-col {
   min-width: 0;
-  max-height: calc(100dvh - 118px);
-  overflow-y: auto;
-  scrollbar-width: thin;
-  padding-right: 4px;
+  max-height: calc(100dvh - 134px);
+  display: flex;
+  flex-direction: column;
 }
 
 .clues-col-down {
@@ -1807,12 +1936,9 @@ a {
 }
 
 .clues-heading {
-  position: sticky;
-  top: 0;
-  z-index: 2;
+  flex-shrink: 0;
   margin: 0 0 8px;
   padding: 0 2px 6px;
-  background: var(--paper-newsprint);
   border-bottom: 1.5px solid var(--rule-strong);
   font-family: var(--font-news-title);
   font-size: 16px;
@@ -1835,10 +1961,18 @@ a {
 .clues-list {
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: 0 4px 0 0;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
   display: flex;
   flex-direction: column;
   gap: 1px;
+}
+
+.clues-list > li {
+  flex-shrink: 0;
 }
 
 .clue-item {
@@ -1857,17 +1991,36 @@ a {
   font-size: 14px;
   line-height: 1.38;
   color: var(--ink);
-  transition: background-color 0.1s ease;
+  transition: background-color 0.1s ease, border-color 0.1s ease, box-shadow 0.1s ease;
 }
 
-.clue-item:hover {
-  background: rgba(234, 226, 209, 0.55);
+.clue-item:hover,
+.clue-item.is-hovered {
+  background: var(--hover-word-hl);
+  border-left-color: var(--hover-accent);
+  color: var(--ink);
+}
+
+.clue-item:hover .clue-num,
+.clue-item.is-hovered .clue-num {
+  color: var(--hover-accent);
 }
 
 .clue-item.active {
   background: var(--word-hl);
   border-left-color: var(--ink);
   font-weight: 600;
+}
+
+.clue-item.active .clue-num {
+  color: var(--ink);
+}
+
+.clue-item.active:hover,
+.clue-item.active.is-hovered {
+  background: var(--word-hl);
+  border-left-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--hover-ring);
 }
 
 .clue-item.filled {
@@ -1877,6 +2030,11 @@ a {
 .clue-item.filled .clue-text {
   text-decoration: line-through;
   text-decoration-color: var(--ink-faint);
+}
+
+.clue-item.filled:hover,
+.clue-item.filled.is-hovered {
+  color: var(--ink);
 }
 
 .clue-item.active.filled {
@@ -2257,6 +2415,13 @@ a {
     gap: 18px;
   }
 
+  .status-toast {
+    position: static;
+    transform: none;
+    width: auto;
+    max-width: 100%;
+  }
+
   .clues-columns {
     border-left: none;
     padding-left: 0;
@@ -2267,6 +2432,9 @@ a {
 
   .clues-col {
     max-height: none;
+  }
+
+  .clues-list {
     overflow-y: visible;
     padding-right: 0;
   }
@@ -2306,7 +2474,7 @@ a {
   }
 
   .puzzle-shell {
-    padding: 8px 6px 20px;
+    padding: 8px 6px 14px;
   }
 
   .broadsheet-paper {

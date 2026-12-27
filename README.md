@@ -63,7 +63,7 @@ Any OpenAI-compatible `/chat/completions` provider works by changing `LLM_BASE_U
 Generate a batch of puzzles (all three difficulties per day: `easy`, `normal`, `hard`):
 
 ```bash
-# Generate 90 days starting from the day after the latest existing puzzle
+# Fill missing puzzles, then generate 90 new days after the latest existing date
 node scripts/generate-puzzles.mjs --continue --days 90
 
 # Or generate an explicit date range (raise --concurrency for cloud APIs)
@@ -75,7 +75,8 @@ node scripts/generate-puzzles.mjs --continue --days 30 --dry-run
 
 **Resumable by default:**
 - Existing `(date, difficulty)` puzzles are automatically skipped.
-- `index.json` is saved atomically after every completed puzzle, so pressing `Ctrl+C` or hitting an API rate limit never loses progress — just re-run the same command to continue.
+- `--continue` backfills any missing puzzles (failed or interrupted days) and then appends new days after the latest scheduled date.
+- `index.json` is saved atomically after every completed puzzle, so pressing `Ctrl+C` or hitting an API rate limit never loses progress — re-run `--continue` to resume.
 - Pass `--force` to regenerate already-existing puzzles.
 
 ### Useful Pipeline Commands & Options

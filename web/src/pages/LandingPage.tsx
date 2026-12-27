@@ -330,7 +330,9 @@ export const LandingPage: React.FC = () => {
           <div className="news-index-strip">
             <div className="news-index-item">
               <span className="news-index-label">Punctaj pe literă</span>
-              <span className="news-index-val">5 · 6 · 8 pct / literă</span>
+              <span className="news-index-val">
+                {DIFFICULTIES.map((d) => DIFFICULTY_CONFIG[d].pointsPerLetter).join(' · ')} pct / literă
+              </span>
             </div>
             <div className="news-index-item">
               <span className="news-index-label">Control rapid</span>

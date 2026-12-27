@@ -25,11 +25,11 @@ export const DIFFICULTY_CONFIG: Record<Difficulty, DifficultyConfig> = {
     label: 'Ușor',
     shortLabel: 'Ușor',
     gridHint: '5×5 · cuvinte uzuale',
-    pointsPerLetter: 5,
+    pointsPerLetter: 6,
     typicalLetters: 21,
     penalties: {
-      checkWrongPerLetter: 2,
-      revealPerLetter: 5,
+      checkWrongPerLetter: 3,
+      revealPerLetter: 6,
     },
   },
   normal: {
@@ -37,11 +37,11 @@ export const DIFFICULTY_CONFIG: Record<Difficulty, DifficultyConfig> = {
     label: 'Normal',
     shortLabel: 'Normal',
     gridHint: '8×8 · nivel mediu',
-    pointsPerLetter: 6,
+    pointsPerLetter: 8,
     typicalLetters: 52,
     penalties: {
-      checkWrongPerLetter: 3,
-      revealPerLetter: 6,
+      checkWrongPerLetter: 4,
+      revealPerLetter: 8,
     },
   },
   hard: {
@@ -49,11 +49,11 @@ export const DIFFICULTY_CONFIG: Record<Difficulty, DifficultyConfig> = {
     label: 'Greu',
     shortLabel: 'Greu',
     gridHint: '11×11 · vocabular bogat',
-    pointsPerLetter: 8,
+    pointsPerLetter: 10,
     typicalLetters: 96,
     penalties: {
-      checkWrongPerLetter: 4,
-      revealPerLetter: 8,
+      checkWrongPerLetter: 5,
+      revealPerLetter: 10,
     },
   },
 };

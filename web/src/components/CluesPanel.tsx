@@ -7,22 +7,52 @@ interface CluesPanelProps {
   model: GridModel;
   savedCells: Record<string, SavedCell>;
   activeWordKey?: string;
+  hoveredWordKeys: ReadonlySet<string>;
   onSelectWord: (word: IndexedWord) => void;
+  onHoverWord: (wordKey: string | null) => void;
 }
 
 export const CluesPanel: React.FC<CluesPanelProps> = ({
   model,
   savedCells,
   activeWordKey,
+  hoveredWordKeys,
   onSelectWord,
+  onHoverWord,
 }) => {
   const activeItemRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    activeItemRef.current?.scrollIntoView({
-      block: 'nearest',
-      behavior: 'smooth',
-    });
+    const item = activeItemRef.current;
+    const list = item?.closest<HTMLElement>('.clues-list');
+    if (!item || !list || list.scrollHeight <= list.clientHeight) return;
+
+    const listRect = list.getBoundingClientRect();
+    const itemRect = item.getBoundingClientRect();
+    const margin = 4;
+    const maxScroll = list.scrollHeight - list.clientHeight;
+    const topTarget = Math.max(
+      0,
+      list.scrollTop - (listRect.top + margin - itemRect.top),
+    );
+
+    let targetTop: number | null = null;
+    if (itemRect.top < listRect.top + margin) {
+      targetTop = topTarget;
+    } else if (itemRect.bottom > listRect.bottom - margin) {
+      targetTop = Math.min(
+        topTarget,
+        maxScroll,
+        list.scrollTop + (itemRect.bottom - (listRect.bottom - margin)),
+      );
+    }
+
+    if (targetTop !== null && Math.abs(targetTop - list.scrollTop) > 0.5) {
+      list.scrollTo({
+        top: targetTop,
+        behavior: 'smooth',
+      });
+    }
   }, [activeWordKey]);
 
   const renderColumn = (
@@ -38,9 +68,10 @@ export const CluesPanel: React.FC<CluesPanelProps> = ({
           {arrow}
         </span>
       </h2>
-      <ul className="clues-list">
+      <ul className="clues-list" onPointerLeave={() => onHoverWord(null)}>
         {words.map((word) => {
           const isActive = word.key === activeWordKey;
+          const isHovered = hoveredWordKeys.has(word.key);
           const filled = isWordFilled(word, savedCells);
           return (
             <li key={word.key}>
@@ -48,9 +79,14 @@ export const CluesPanel: React.FC<CluesPanelProps> = ({
                 ref={isActive ? activeItemRef : undefined}
                 type="button"
                 className={`clue-item ${isActive ? 'active' : ''} ${
-                  filled ? 'filled' : ''
-                }`}
+                  isHovered ? 'is-hovered' : ''
+                } ${filled ? 'filled' : ''}`}
                 onClick={() => onSelectWord(word)}
+                onPointerEnter={(e) => {
+                  if (e.pointerType !== 'touch') {
+                    onHoverWord(word.key);
+                  }
+                }}
               >
                 <span className="clue-num">{word.number}.</span>
                 <span className="clue-text">{word.clue}</span>

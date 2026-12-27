@@ -64,6 +64,11 @@ interface ToastState {
   tone: 'info' | 'ok' | 'warn';
 }
 
+type HoverTarget =
+  | { source: 'grid'; cell: CellCoord }
+  | { source: 'clue'; wordKey: string }
+  | null;
+
 export const PuzzlePage: React.FC = () => {
   const navigate = useNavigate();
   const params = useParams<{ date: string; difficulty: string }>();
@@ -81,12 +86,14 @@ export const PuzzlePage: React.FC = () => {
   const [activeCell, setActiveCell] = useState<CellCoord>({ row: 0, col: 0 });
   const [direction, setDirection] = useState<Direction>('across');
   const [draftMode, setDraftMode] = useState<boolean>(false);
+  const [hoverTarget, setHoverTarget] = useState<HoverTarget>(null);
   const [focusTrigger, setFocusTrigger] = useState<number>(0);
   const [openMenu, setOpenMenu] = useState<PuzzleMenuId>(null);
   const [showHelp, setShowHelp] = useState<boolean>(false);
   const [toast, setToast] = useState<ToastState | null>(null);
 
   const toastTimerRef = useRef<number | null>(null);
+  const activeClueTextRef = useRef<HTMLDivElement>(null);
 
   const showToast = useCallback(
     (text: string, tone: ToastState['tone'] = 'info') => {
@@ -116,6 +123,7 @@ export const PuzzlePage: React.FC = () => {
     setError(null);
     setToast(null);
     setOpenMenu(null);
+    setHoverTarget(null);
 
     const load = async () => {
       try {
@@ -264,12 +272,67 @@ export const PuzzlePage: React.FC = () => {
   const activeWord: IndexedWord | undefined =
     model && activeWordKey ? model.wordsByKey[activeWordKey] : undefined;
 
+  const hoveredWordKeys = useMemo(() => {
+    const keys = new Set<string>();
+    if (!model || !hoverTarget) return keys;
+    if (hoverTarget.source === 'clue') {
+      if (model.wordsByKey[hoverTarget.wordKey]) {
+        keys.add(hoverTarget.wordKey);
+      }
+    } else {
+      const cell = model.cells[hoverTarget.cell.row]?.[hoverTarget.cell.col];
+      if (cell && !cell.isBlock) {
+        if (cell.acrossWordKey) keys.add(cell.acrossWordKey);
+        if (cell.downWordKey) keys.add(cell.downWordKey);
+      }
+    }
+    return keys;
+  }, [hoverTarget, model]);
+
+  const hoveredCell =
+    hoverTarget?.source === 'grid' ? hoverTarget.cell : null;
+
+  const handleHoverCell = useCallback((coord: CellCoord | null) => {
+    setHoverTarget((prev) => {
+      if (!coord) {
+        return prev?.source === 'grid' ? null : prev;
+      }
+      if (
+        prev?.source === 'grid' &&
+        prev.cell.row === coord.row &&
+        prev.cell.col === coord.col
+      ) {
+        return prev;
+      }
+      return { source: 'grid', cell: coord };
+    });
+  }, []);
+
+  const handleHoverWord = useCallback((wordKey: string | null) => {
+    setHoverTarget((prev) => {
+      if (!wordKey) {
+        return prev?.source === 'clue' ? null : prev;
+      }
+      if (prev?.source === 'clue' && prev.wordKey === wordKey) {
+        return prev;
+      }
+      return { source: 'clue', wordKey };
+    });
+  }, []);
+
   // Keep direction aligned if cell only belongs to one direction
   useEffect(() => {
     if (activeWord && activeWord.direction !== direction) {
       setDirection(activeWord.direction);
     }
   }, [activeWord, direction]);
+
+  // Reset active clue scroll position when switching words
+  useEffect(() => {
+    if (activeClueTextRef.current) {
+      activeClueTextRef.current.scrollTop = 0;
+    }
+  }, [activeWordKey]);
 
   const refocusGrid = useCallback(() => {
     setFocusTrigger((n) => n + 1);
@@ -1179,42 +1242,63 @@ export const PuzzlePage: React.FC = () => {
           <main className="puzzle-layout">
             <section className="puzzle-stage" aria-label="Careu rebus">
               {/* Current word clue directly above the grid */}
-              <div className="active-clue-bar" role="region" aria-live="polite">
-                <button
-                  type="button"
-                  className="news-btn news-btn-compact"
-                  title="Definiția anterioară (Shift+Tab)"
-                  aria-label="Cuvântul anterior"
-                  onClick={() => handleStepWord(-1)}
-                >
-                  <ChevronLeft size={14} />
-                  <kbd className="btn-kbd btn-kbd-hide-sm">⇧Tab</kbd>
-                </button>
-
-                <div className="active-clue-content">
-                  {activeWord && (
-                    <>
-                      <span className="active-clue-badge">
-                        <span>{activeWord.number}</span>
-                        <span className="active-clue-arrow" aria-hidden="true">
-                          {activeWord.direction === 'across' ? '→' : '↓'}
+              <div
+                className="active-clue-bar"
+                role="region"
+                aria-label="Definiția curentă"
+                aria-live="polite"
+              >
+                <div className="active-clue-header">
+                  <div className="active-clue-meta">
+                    {activeWord && (
+                      <>
+                        <span className="active-clue-badge">
+                          <span>{activeWord.number}</span>
+                          <span className="active-clue-arrow" aria-hidden="true">
+                            {activeWord.direction === 'across' ? '→' : '↓'}
+                          </span>
                         </span>
-                      </span>
-                      <span className="active-clue-text">{activeWord.clue}</span>
-                    </>
-                  )}
+                        <span className="active-clue-dir">
+                          {activeWord.direction === 'across'
+                            ? 'Orizontal'
+                            : 'Vertical'}
+                        </span>
+                      </>
+                    )}
+                  </div>
+
+                  <div className="active-clue-nav">
+                    <button
+                      type="button"
+                      className="news-btn news-btn-compact"
+                      title="Definiția anterioară (Shift+Tab)"
+                      aria-label="Cuvântul anterior"
+                      onClick={() => handleStepWord(-1)}
+                    >
+                      <ChevronLeft size={14} />
+                      <kbd className="btn-kbd btn-kbd-hide-sm">⇧Tab</kbd>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="news-btn news-btn-compact"
+                      title="Definiția următoare (Tab)"
+                      aria-label="Cuvântul următor"
+                      onClick={() => handleStepWord(1)}
+                    >
+                      <kbd className="btn-kbd btn-kbd-hide-sm">Tab</kbd>
+                      <ChevronRight size={14} />
+                    </button>
+                  </div>
                 </div>
 
-                <button
-                  type="button"
-                  className="news-btn news-btn-compact"
-                  title="Definiția următoare (Tab)"
-                  aria-label="Cuvântul următor"
-                  onClick={() => handleStepWord(1)}
+                <div
+                  ref={activeClueTextRef}
+                  className="active-clue-text"
+                  title={activeWord?.clue}
                 >
-                  <kbd className="btn-kbd btn-kbd-hide-sm">Tab</kbd>
-                  <ChevronRight size={14} />
-                </button>
+                  {activeWord?.clue}
+                </div>
               </div>
 
               {savedState.status === 'completed' && (
@@ -1251,8 +1335,11 @@ export const PuzzlePage: React.FC = () => {
                 activeCell={activeCell}
                 direction={direction}
                 activeWordKey={activeWordKey}
+                hoveredWordKeys={hoveredWordKeys}
+                hoveredCell={hoveredCell}
                 focusTrigger={focusTrigger}
                 onSelectCell={handleSelectCell}
+                onHoverCell={handleHoverCell}
                 onTypeLetter={handleTypeLetter}
                 onBackspace={handleBackspace}
                 onDelete={handleDelete}
@@ -1302,7 +1389,9 @@ export const PuzzlePage: React.FC = () => {
               model={model}
               savedCells={savedState.cells}
               activeWordKey={activeWordKey}
+              hoveredWordKeys={hoveredWordKeys}
               onSelectWord={handleSelectWord}
+              onHoverWord={handleHoverWord}
             />
           </main>
         )}
