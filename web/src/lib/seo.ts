@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
 
-export const DEFAULT_SEO_TITLE = 'Rebusache — Rebus zilnic în limba română';
+export const DEFAULT_SEO_TITLE = 'Rebusache — Rebus de weekend în limba română';
 export const DEFAULT_SEO_DESCRIPTION =
-  'Rebusache — rebus zilnic în limba română: trei niveluri de dificultate, diacritice corecte, punctaj și salvare automată. Gratuit, fără cont.';
+  'Rebusache — rebus de weekend în limba română: Ușor vineri, Normal sâmbătă și Greu duminică, de la ora 02:00. Diacritice corecte, punctaj și salvare automată. Gratuit, fără cont.';
 
 interface SeoOptions {
   title?: string;

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   CalendarDays,
   Check,
@@ -8,6 +8,7 @@ import {
   Compass,
   HelpCircle,
   Home,
+  Lock,
   X,
 } from 'lucide-react';
 import type {
@@ -17,7 +18,17 @@ import type {
   SavedCell,
   SavedPuzzleState,
 } from '../types/puzzle';
-import { fetchManifest, fetchPuzzle, resolveTodayDate } from '../lib/api';
+import { fetchManifest, fetchPuzzle } from '../lib/api';
+import { isDevClueRevealEnabled, isDevPreviewEnabled } from '../lib/devParams';
+import {
+  getActiveCycleFriday,
+  getCycleAnchorFriday,
+  getReleaseDateForDifficulty,
+  getRoWeekdayName,
+  isPuzzleReleased,
+  RELEASE_TIME_LABEL,
+  resolveDisplayCycleFriday,
+} from '../lib/schedule';
 import {
   buildGridModel,
   cellKey,
@@ -35,12 +46,14 @@ import {
 import {
   charsMatch,
   formatDuration,
+  formatRoDateLong,
   formatRoDateShort,
 } from '../lib/romanian';
 import {
   computeCheckWrongPenalty,
   computeMaxScore,
   computeRevealPenalty,
+  computeScoreBreakdown,
   DIFFICULTIES,
   DIFFICULTY_CONFIG,
   isDifficulty,
@@ -49,15 +62,16 @@ import {
 import {
   createInitialPuzzleState,
   getAllSavedPuzzles,
-  loadPreferences,
   loadPuzzleState,
-  savePreferences,
   savePuzzleState,
 } from '../lib/storage';
+import { useSeo } from '../lib/seo';
 import { CrosswordGrid } from '../components/CrosswordGrid';
 import { CluesPanel } from '../components/CluesPanel';
 import { ActionToolbar, type PuzzleMenuId } from '../components/ActionToolbar';
 import { PopupMenu } from '../components/PopupMenu';
+import { ScorePill } from '../components/ScorePill';
+import { CrosswordSealIcon } from '../components/NewspaperOrnaments';
 
 interface ToastState {
   text: string;
@@ -70,12 +84,16 @@ type HoverTarget =
   | null;
 
 export const PuzzlePage: React.FC = () => {
+  const location = useLocation();
   const navigate = useNavigate();
   const params = useParams<{ date: string; difficulty: string }>();
   const dateParam = params.date ?? '';
   const difficulty: Difficulty = isDifficulty(params.difficulty)
     ? params.difficulty
     : 'easy';
+  const showDevAnswers =
+    import.meta.env.DEV && isDevClueRevealEnabled(location.search);
+  const previewMode = isDevPreviewEnabled(location.search);
 
   const [resolvedDate, setResolvedDate] = useState<string>(dateParam);
   const [puzzle, setPuzzle] = useState<PuzzleData | null>(null);
@@ -92,6 +110,17 @@ export const PuzzlePage: React.FC = () => {
   const [showHelp, setShowHelp] = useState<boolean>(false);
   const [toast, setToast] = useState<ToastState | null>(null);
 
+  const difficultyLabel = DIFFICULTY_CONFIG[difficulty].label;
+  const seoDateLabel = resolvedDate ? formatRoDateLong(resolvedDate) : null;
+  useSeo({
+    title: seoDateLabel
+      ? `Rebus ${difficultyLabel.toLowerCase()} · ${seoDateLabel}`
+      : `Rebus ${difficultyLabel.toLowerCase()}`,
+    description: seoDateLabel
+      ? `Rezolvă rebusul din ${seoDateLabel}, nivel ${difficultyLabel.toLowerCase()}, în limba română: indicii, diacritice, punctaj și salvare automată.`
+      : `Rezolvă rebusul de weekend în limba română, nivel ${difficultyLabel.toLowerCase()}: indicii, diacritice, punctaj și salvare automată.`,
+  });
+
   const toastTimerRef = useRef<number | null>(null);
   const activeClueTextRef = useRef<HTMLDivElement>(null);
 
@@ -106,6 +135,34 @@ export const PuzzlePage: React.FC = () => {
       }, 2800);
     },
     [],
+  );
+
+  const cycleFriday = useMemo(
+    () =>
+      resolvedDate
+        ? getCycleAnchorFriday(resolvedDate)
+        : getActiveCycleFriday(),
+    [resolvedDate],
+  );
+
+  const jumpToDifficulty = useCallback(
+    (targetDifficulty: Difficulty) => {
+      const targetDate = getReleaseDateForDifficulty(
+        cycleFriday,
+        targetDifficulty,
+      );
+      if (!previewMode && !isPuzzleReleased(targetDate)) {
+        showToast(
+          `Careul ${DIFFICULTY_CONFIG[targetDifficulty].label} se deschide ${getRoWeekdayName(
+            targetDate,
+          )} la ora ${RELEASE_TIME_LABEL}.`,
+          'info',
+        );
+        return;
+      }
+      navigate(`/puzzle/${targetDate}/${targetDifficulty}`);
+    },
+    [cycleFriday, navigate, previewMode, showToast],
   );
 
   useEffect(() => {
@@ -128,7 +185,12 @@ export const PuzzlePage: React.FC = () => {
     const load = async () => {
       try {
         const manifest = await fetchManifest();
-        const targetDate = dateParam || resolveTodayDate(manifest);
+        const targetDate =
+          dateParam ||
+          getReleaseDateForDifficulty(
+            resolveDisplayCycleFriday(manifest),
+            difficulty,
+          );
         const data = await fetchPuzzle(targetDate, difficulty);
         if (!active) return;
 
@@ -157,6 +219,9 @@ export const PuzzlePage: React.FC = () => {
             ...existing,
             score: expectedMaxScore,
             maxScore: expectedMaxScore,
+            checkWrongCount: 0,
+            checkPenalty: 0,
+            revealPenalty: 0,
           };
           savePuzzleState(existing);
         }
@@ -174,11 +239,6 @@ export const PuzzlePage: React.FC = () => {
         setDraftMode(false);
         setFocusTrigger((n) => n + 1);
         setLoading(false);
-
-        const prefs = loadPreferences();
-        if (prefs.lastDifficulty !== difficulty) {
-          savePreferences({ ...prefs, lastDifficulty: difficulty });
-        }
       } catch (err: unknown) {
         if (!active) return;
         setError(
@@ -622,18 +682,24 @@ export const PuzzlePage: React.FC = () => {
     const ok = charsMatch(saved.value, cell.answer);
     const penalty = ok ? 0 : computeCheckWrongPenalty(difficulty, 1);
 
-    updateState((prev) => ({
-      ...prev,
-      score: subtractPenalty(prev.score, penalty),
-      checksUsed: prev.checksUsed + 1,
-      cells: {
-        ...prev.cells,
-        [cell.key]: {
-          value: ok ? cell.answer : saved.value,
-          status: ok ? 'correct' : 'wrong',
+    updateState((prev) => {
+      const base = computeScoreBreakdown(prev);
+      return {
+        ...prev,
+        score: subtractPenalty(prev.score, penalty),
+        checksUsed: prev.checksUsed + 1,
+        checkWrongCount: base.checkWrongCount + (ok ? 0 : 1),
+        checkPenalty: base.checkPenalty + penalty,
+        revealPenalty: base.revealPenalty,
+        cells: {
+          ...prev.cells,
+          [cell.key]: {
+            value: ok ? cell.answer : saved.value,
+            status: ok ? 'correct' : 'wrong',
+          },
         },
-      },
-    }));
+      };
+    });
 
     showToast(
       ok ? 'Literă corectă!' : `Literă greșită (−${penalty} pct)`,
@@ -668,6 +734,7 @@ export const PuzzlePage: React.FC = () => {
     const penalty = computeCheckWrongPenalty(difficulty, wrongCount);
 
     updateState((prev) => {
+      const base = computeScoreBreakdown(prev);
       const nextCells = { ...prev.cells };
       for (const coord of checkable) {
         const key = cellKey(coord.row, coord.col);
@@ -684,6 +751,9 @@ export const PuzzlePage: React.FC = () => {
         ...prev,
         score: subtractPenalty(prev.score, penalty),
         checksUsed: prev.checksUsed + 1,
+        checkWrongCount: base.checkWrongCount + wrongCount,
+        checkPenalty: base.checkPenalty + penalty,
+        revealPenalty: base.revealPenalty,
         cells: nextCells,
       };
     });
@@ -725,6 +795,7 @@ export const PuzzlePage: React.FC = () => {
     const penalty = computeCheckWrongPenalty(difficulty, wrongCount);
 
     updateState((prev) => {
+      const base = computeScoreBreakdown(prev);
       const nextCells = { ...prev.cells };
       for (const coord of checkable) {
         const cell = model.cells[coord.row][coord.col];
@@ -740,6 +811,9 @@ export const PuzzlePage: React.FC = () => {
         ...prev,
         score: subtractPenalty(prev.score, penalty),
         checksUsed: prev.checksUsed + 1,
+        checkWrongCount: base.checkWrongCount + wrongCount,
+        checkPenalty: base.checkPenalty + penalty,
+        revealPenalty: base.revealPenalty,
         cells: nextCells,
       };
     });
@@ -767,18 +841,24 @@ export const PuzzlePage: React.FC = () => {
 
     const penalty = computeRevealPenalty(difficulty, 1);
 
-    updateState((prev) => ({
-      ...prev,
-      score: subtractPenalty(prev.score, penalty),
-      revealsUsed: prev.revealsUsed + 1,
-      cells: {
-        ...prev.cells,
-        [cell.key]: {
-          value: cell.answer,
-          status: 'revealed',
+    updateState((prev) => {
+      const base = computeScoreBreakdown(prev);
+      return {
+        ...prev,
+        score: subtractPenalty(prev.score, penalty),
+        revealsUsed: prev.revealsUsed + 1,
+        checkWrongCount: base.checkWrongCount,
+        checkPenalty: base.checkPenalty,
+        revealPenalty: base.revealPenalty + penalty,
+        cells: {
+          ...prev.cells,
+          [cell.key]: {
+            value: cell.answer,
+            status: 'revealed',
+          },
         },
-      },
-    }));
+      };
+    });
 
     showToast(`Literă dezvăluită (−${penalty} pct)`);
     refocusGrid();
@@ -801,6 +881,7 @@ export const PuzzlePage: React.FC = () => {
     const penalty = computeRevealPenalty(difficulty, toReveal.length);
 
     updateState((prev) => {
+      const base = computeScoreBreakdown(prev);
       const nextCells = { ...prev.cells };
       for (const coord of toReveal) {
         const key = cellKey(coord.row, coord.col);
@@ -815,6 +896,9 @@ export const PuzzlePage: React.FC = () => {
         ...prev,
         score: subtractPenalty(prev.score, penalty),
         revealsUsed: prev.revealsUsed + toReveal.length,
+        checkWrongCount: base.checkWrongCount,
+        checkPenalty: base.checkPenalty,
+        revealPenalty: base.revealPenalty + penalty,
         revealedWords: hasWord
           ? prev.revealedWords
           : [...prev.revealedWords, activeWord.key],
@@ -918,7 +1002,6 @@ export const PuzzlePage: React.FC = () => {
       if (!e.altKey || e.ctrlKey || e.metaKey) return;
 
       const code = e.code;
-      const targetDate = resolvedDate || '2026-12-26';
 
       // Navigare (Alt+N)
       if (code === 'KeyN' && !e.shiftKey) {
@@ -990,19 +1073,19 @@ export const PuzzlePage: React.FC = () => {
       if (code === 'Digit1' && !e.shiftKey) {
         e.preventDefault();
         setOpenMenu(null);
-        navigate(`/puzzle/${targetDate}/easy`);
+        jumpToDifficulty('easy');
         return;
       }
       if (code === 'Digit2' && !e.shiftKey) {
         e.preventDefault();
         setOpenMenu(null);
-        navigate(`/puzzle/${targetDate}/normal`);
+        jumpToDifficulty('normal');
         return;
       }
       if (code === 'Digit3' && !e.shiftKey) {
         e.preventDefault();
         setOpenMenu(null);
-        navigate(`/puzzle/${targetDate}/hard`);
+        jumpToDifficulty('hard');
         return;
       }
       // Ediții & Istoric (Alt+E)
@@ -1016,7 +1099,7 @@ export const PuzzlePage: React.FC = () => {
       if (code === 'KeyP' && !e.shiftKey) {
         e.preventDefault();
         setOpenMenu(null);
-        navigate('/', { state: { skipAutoRedirect: true } });
+        navigate('/');
         return;
       }
     };
@@ -1033,10 +1116,10 @@ export const PuzzlePage: React.FC = () => {
     handleRevealWord,
     handleToggleDraft,
     handleToggleMenu,
+    jumpToDifficulty,
     navigate,
     openMenu,
     refocusGrid,
-    resolvedDate,
     showHelp,
   ]);
 
@@ -1077,11 +1160,11 @@ export const PuzzlePage: React.FC = () => {
           <div className="puzzle-masthead-left">
             <Link
               to="/"
-              state={{ skipAutoRedirect: true }}
               className="puzzle-brand-link"
               title="Pagina principală (Alt+P)"
             >
-              Rebusache
+              <CrosswordSealIcon className="puzzle-brand-seal" />
+              <span>Rebusache</span>
             </Link>
             <span className="puzzle-edition-meta">
               {resolvedDate && <span>{formatRoDateShort(resolvedDate)}</span>}
@@ -1096,14 +1179,10 @@ export const PuzzlePage: React.FC = () => {
 
           <div className="puzzle-masthead-right">
             {savedState && (
-              <div
-                className="puzzle-score-pill"
-                title={`Punctaj curent: ${savedState.score} din ${savedState.maxScore} puncte`}
-              >
-                <span className="score-val">{savedState.score}</span>
-                <span className="score-max">/ {savedState.maxScore}</span>
-                <span className="score-unit">pct</span>
-              </div>
+              <ScorePill
+                savedState={savedState}
+                onRequestCloseMenus={handleCloseMenu}
+              />
             )}
 
             {/* Navigation popup menu (difficulties + history + landing page) */}
@@ -1129,10 +1208,15 @@ export const PuzzlePage: React.FC = () => {
                   ariaLabel="Meniu navigare"
                   onDismiss={handleDismissMenu}
                 >
-                  <div className="popover-section-title">Ediția zilei</div>
+                  <div className="popover-section-title">Ediția de weekend</div>
                   {DIFFICULTIES.map((diff, idx) => {
                     const isCurrent = diff === difficulty;
-                    const targetDate = resolvedDate || '2026-12-26';
+                    const targetDate = getReleaseDateForDifficulty(
+                      cycleFriday,
+                      diff,
+                    );
+                    const released =
+                      previewMode || isPuzzleReleased(targetDate);
                     const st = savedAll[`${targetDate}:${diff}`];
                     const hasProgress = st
                       ? Object.values(st.cells).some((c) => Boolean(c.value))
@@ -1143,6 +1227,30 @@ export const PuzzlePage: React.FC = () => {
                         : hasProgress
                           ? 'În lucru'
                           : null;
+
+                    if (!released) {
+                      return (
+                        <div
+                          key={diff}
+                          role="menuitem"
+                          aria-disabled="true"
+                          className="popover-item is-locked"
+                        >
+                          <span className="popover-item-main">
+                            <span className="popover-icon" aria-hidden="true">
+                              <Lock size={13} />
+                            </span>
+                            <span className="popover-text">
+                              {DIFFICULTY_CONFIG[diff].label}
+                            </span>
+                            <span className="popover-status">
+                              {getRoWeekdayName(targetDate)} {RELEASE_TIME_LABEL}
+                            </span>
+                          </span>
+                          <kbd className="btn-kbd">Alt+{idx + 1}</kbd>
+                        </div>
+                      );
+                    }
 
                     return (
                       <Link
@@ -1194,7 +1302,6 @@ export const PuzzlePage: React.FC = () => {
 
                   <Link
                     to="/"
-                    state={{ skipAutoRedirect: true }}
                     role="menuitem"
                     className="popover-item"
                     onClick={() => setOpenMenu(null)}
@@ -1232,7 +1339,7 @@ export const PuzzlePage: React.FC = () => {
         {!loading && error && (
           <div className="center-message">
             <div>{error}</div>
-            <Link to="/" state={{ skipAutoRedirect: true }} className="news-btn">
+            <Link to="/" className="news-btn">
               Înapoi la pagina principală
             </Link>
           </div>
@@ -1295,9 +1402,19 @@ export const PuzzlePage: React.FC = () => {
                 <div
                   ref={activeClueTextRef}
                   className="active-clue-text"
-                  title={activeWord?.clue}
+                  title={
+                    import.meta.env.DEV && showDevAnswers && activeWord
+                      ? `${activeWord.clue} (${activeWord.answer})`
+                      : activeWord?.clue
+                  }
                 >
                   {activeWord?.clue}
+                  {import.meta.env.DEV && showDevAnswers && activeWord && (
+                    <>
+                      {' '}
+                      <span className="clue-dev-answer">{activeWord.answer}</span>
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -1390,6 +1507,7 @@ export const PuzzlePage: React.FC = () => {
               savedCells={savedState.cells}
               activeWordKey={activeWordKey}
               hoveredWordKeys={hoveredWordKeys}
+              showAnswerWords={showDevAnswers}
               onSelectWord={handleSelectWord}
               onHoverWord={handleHoverWord}
             />

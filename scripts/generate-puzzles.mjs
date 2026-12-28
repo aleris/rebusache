@@ -23,10 +23,12 @@ import {
   puzzleFilePath,
 } from '../web/src/lib/puzzleCodec.js';
 import {
+  classifyDexEntry,
   createDexClient,
   DEFAULT_DEX_BASE_URL,
   DEFAULT_DEX_CACHE_PATH,
   DEFAULT_DEX_DELAY_MS,
+  findDictionaryArtifact,
   formatDexEntryForPrompt,
 } from './dexonline.mjs';
 
@@ -42,27 +44,42 @@ const DIFFICULTY_PRESETS = {
   easy: {
     size: '5x5',
     label: 'Ușor',
-    words: 'ro_dex_080',
-    attemptTime: 5,
-    maxTime: 30,
+    words: 'ro_freq',
+    minScore: 60,
+    wordBias: 3.5,
+    bestOf: 12,
+    attemptTime: 3,
+    maxTime: 25,
+    maxGridAttempts: 6,
+    dexGate: { maxInvalid: 0, maxObscure: 0, maxColloquial: 0, maxSpecialist: 1 },
     clueStyle:
       'UȘOR: definiții directe, familiare, pe sensul cel mai cunoscut al cuvântului.',
   },
   normal: {
     size: '8x8',
     label: 'Normal',
-    words: 'ro_dex_080',
-    attemptTime: 5,
-    maxTime: 45,
+    words: 'ro_freq',
+    minScore: 40,
+    wordBias: 2.5,
+    bestOf: 4,
+    attemptTime: 3,
+    maxTime: 30,
+    maxGridAttempts: 8,
+    dexGate: { maxInvalid: 0, maxObscure: 1, maxColloquial: 1, maxSpecialist: 4 },
     clueStyle:
       'NORMAL: definiții clasice de rebus, concise, precise și variate.',
   },
   hard: {
     size: '11x11',
     label: 'Greu',
-    words: 'ro_dex_080',
-    attemptTime: 5,
-    maxTime: 60,
+    words: 'ro_freq',
+    minScore: 40,
+    wordBias: 1.5,
+    bestOf: 3,
+    attemptTime: 2,
+    maxTime: 30,
+    maxGridAttempts: 16,
+    dexGate: { maxInvalid: 0, maxObscure: 2, maxColloquial: 6, maxSpecialist: 12 },
     clueStyle:
       'GREU: definiții rafinate, nuanțate sau culturale, dar corecte și fără ambiguitate.',
   },
@@ -171,6 +188,47 @@ function enumerateDates(startIso, endIso) {
   return dates;
 }
 
+// Weekend schedule: puzzles are stored under their release date.
+// Friday = easy, Saturday = normal, Sunday = hard; each unlocks at 02:00 local time.
+const WEEKEND_DAY_TO_DIFFICULTY = {
+  5: 'easy', // Friday
+  6: 'normal', // Saturday
+  0: 'hard', // Sunday
+};
+
+function getScheduledDifficulty(dateIso) {
+  const dt = parseIsoDateStrict(dateIso);
+  return WEEKEND_DAY_TO_DIFFICULTY[dt.getUTCDay()] ?? null;
+}
+
+function getWeekendCycleFriday(dateIso) {
+  const dt = parseIsoDateStrict(dateIso);
+  const day = dt.getUTCDay();
+  if (day === 5) return dateIso;
+  if (day === 6) return addDaysIso(dateIso, -1);
+  if (day === 0) return addDaysIso(dateIso, -2);
+  return dateIso;
+}
+
+function buildWeekendTasks(dates, difficulties, existingFileFor, { force = false } = {}) {
+  const tasks = [];
+  let skippedExisting = 0;
+  let scheduledSlots = 0;
+
+  for (const date of dates) {
+    const difficulty = getScheduledDifficulty(date);
+    if (!difficulty || !difficulties.includes(difficulty)) continue;
+    scheduledSlots++;
+    if (!force && existingFileFor(date, difficulty)) {
+      skippedExisting++;
+      continue;
+    }
+    tasks.push({ date, difficulty });
+  }
+
+  return { tasks, skippedExisting, scheduledSlots };
+}
+
 function formatTitle(dateIso, difficulty) {
   const [y, m, d] = dateIso.split('-').map(Number);
   const month = RO_MONTHS_SHORT_CAP[m - 1] ?? String(m);
@@ -226,19 +284,27 @@ Rebusache Local Puzzle Generation Pipeline
 Usage:
   node scripts/generate-puzzles.mjs [options]
 
+Weekend Schedule:
+  Friday = easy, Saturday = normal, Sunday = hard (stored under each release date).
+  The web app hides each puzzle until 02:00 local time on its release date.
+
 Batch Generation Options:
-  --start <YYYY-MM-DD>      First date to generate (default: today; overrides --continue)
-  --continue                Backfill missing puzzles, then generate new days after the latest date in index.json
-  --days <N>                Number of days to generate (default: 1); with --continue, new days after the latest
+  --start <YYYY-MM-DD>      First calendar date to scan (default: today; overrides --continue)
+  --continue                Backfill missing weekend puzzles, then generate new days after the latest date in index.json
+  --days <N>                Number of calendar days to scan (default: 1); only Fri/Sat/Sun produce puzzles
   --end <YYYY-MM-DD>        Inclusive end date (alternative to --days)
-  --difficulties <csv>      Comma-separated list: easy,normal,hard (default: easy,normal,hard)
+  --difficulties <csv>      Restrict to a subset of easy,normal,hard (default: all scheduled slots)
   --force                   Overwrite existing puzzles instead of skipping them
   --concurrency <N>         Parallel puzzles to process at once (default: 1)
   --seed-salt <str>         Salt for deterministic grid seeds (default: rebusache-2026)
-  --words <name>            Override xwords wordlist for all difficulties (default: ro_dex_080)
+  --words <name>            Override xwords wordlist for all difficulties (default: ro_freq)
   --words-easy <name>       Override wordlist for easy puzzles
   --words-normal <name>     Override wordlist for normal puzzles
   --words-hard <name>       Override wordlist for hard puzzles
+  --min-score <N>           Override minimum word frequency score (1..100; scored wordlists only)
+  --word-bias <float>       Override frequency bias exponent for candidate shuffling (0 = uniform)
+  --best-of <N>             Override xwords --best-of fill count per grid attempt
+  --max-grid-attempts <N>   Override max DEX-gated grid rejection/regeneration attempts per puzzle
   --fold-diacritics         Fold Romanian diacritics to ASCII A-Z in generated grids
   --skip-llm                Use placeholder clues instead of calling the LLM (for testing)
   --dry-run                 Show what would be generated without creating files or calling LLM
@@ -284,6 +350,10 @@ function parseArgs(argv) {
     seedSalt: 'rebusache-2026',
     wordsAll: null,
     wordsByDiff: {},
+    minScore: null,
+    wordBias: null,
+    bestOf: null,
+    maxGridAttempts: null,
     foldDiacritics: false,
     skipLlm: false,
     dryRun: false,
@@ -378,6 +448,22 @@ function parseArgs(argv) {
         break;
       case '--words-hard':
         opts.wordsByDiff.hard = nextVal(i, arg);
+        i++;
+        break;
+      case '--min-score':
+        opts.minScore = Math.max(0, Math.min(100, Number(nextVal(i, arg)) || 0));
+        i++;
+        break;
+      case '--word-bias':
+        opts.wordBias = Math.max(0, Number(nextVal(i, arg)) || 0);
+        i++;
+        break;
+      case '--best-of':
+        opts.bestOf = Math.max(1, Math.floor(Number(nextVal(i, arg)) || 1));
+        i++;
+        break;
+      case '--max-grid-attempts':
+        opts.maxGridAttempts = Math.max(1, Math.floor(Number(nextVal(i, arg)) || 1));
         i++;
         break;
       case '--fold-diacritics':
@@ -562,65 +648,176 @@ function ensureXwordsBinary(xwordsBin) {
   }
 }
 
-async function generateGridWithXwords({ xwordsBin, wordsDir, date, difficulty, opts }) {
+async function evaluateGridWithDex(puzzle, dexClient, gate) {
+  const counts = {
+    common: 0,
+    specialist: 0,
+    colloquial: 0,
+    obscure: 0,
+    invalid: 0,
+  };
+  let totalPenalty = 0;
+  const flagged = [];
+  const dexDefinitions = new Map();
+
+  const exceedsGate = () =>
+    Boolean(gate) &&
+    (counts.invalid > gate.maxInvalid ||
+      counts.obscure > gate.maxObscure ||
+      counts.colloquial > gate.maxColloquial ||
+      counts.specialist > gate.maxSpecialist);
+
+  for (const entry of [...puzzle.across, ...puzzle.down]) {
+    const key = normalizeRomanianText(entry.answer).toLocaleLowerCase('ro-RO');
+    const dexEntry = await dexClient.lookup(entry.answer);
+    dexDefinitions.set(key, dexEntry);
+    const cls = classifyDexEntry(dexEntry, entry.answer);
+    counts[cls.status] = (counts[cls.status] ?? 0) + 1;
+    totalPenalty += cls.penalty;
+    if (cls.status !== 'common') {
+      flagged.push({ word: entry.answer, status: cls.status, reason: cls.reason });
+    }
+
+    // Stop looking up words as soon as this grid can no longer satisfy the
+    // gate. Failed grids are discarded, so their remaining DEX fetches are
+    // pure latency (especially on a cold cache).
+    if (exceedsGate()) {
+      return { counts, totalPenalty, flagged, passed: false, dexDefinitions };
+    }
+  }
+
+  return { counts, totalPenalty, flagged, passed: !exceedsGate(), dexDefinitions };
+}
+
+function isBetterDexSummary(candidate, best) {
+  if (!best) return true;
+  if (candidate.counts.invalid !== best.counts.invalid) {
+    return candidate.counts.invalid < best.counts.invalid;
+  }
+  if (candidate.counts.obscure !== best.counts.obscure) {
+    return candidate.counts.obscure < best.counts.obscure;
+  }
+  return candidate.totalPenalty < best.totalPenalty;
+}
+
+async function runXwordsOnce({ xwordsBin, wordsDir, date, difficulty, seed, opts }) {
   const preset = DIFFICULTY_PRESETS[difficulty];
   const wordlist = opts.wordsByDiff[difficulty] || opts.wordsAll || preset.words;
   const title = formatTitle(date, difficulty);
   const year = date.slice(0, 4);
+  const isScoredWordlist = wordlist === 'ro_freq' || wordlist.includes('freq');
+
+  const args = [
+    '--generate',
+    preset.size,
+    '-w',
+    wordlist,
+    '--words-dir',
+    wordsDir,
+    '--seed',
+    String(seed),
+    '--attempt-time',
+    String(preset.attemptTime),
+    '--max-time',
+    String(preset.maxTime),
+    '-f',
+    'json',
+    '-t',
+    title,
+    '-a',
+    'Rebusache',
+    '-c',
+    `${year} Rebusache`,
+  ];
+
+  const minScore = opts.minScore !== null ? opts.minScore : isScoredWordlist ? preset.minScore : 0;
+  const wordBias = opts.wordBias !== null ? opts.wordBias : isScoredWordlist ? preset.wordBias : 0;
+  const bestOf = opts.bestOf !== null ? opts.bestOf : isScoredWordlist ? preset.bestOf : 1;
+
+  if (minScore > 0) {
+    args.push('--min-score', String(minScore));
+  }
+  if (wordBias > 0) {
+    args.push('--word-bias', String(wordBias));
+  }
+  if (bestOf > 1) {
+    args.push('--best-of', String(bestOf));
+  }
+  if (opts.foldDiacritics) {
+    args.push('--fold-diacritics');
+  }
+
+  const { stdout } = await execFileAsync(xwordsBin, args, {
+    maxBuffer: 10 * 1024 * 1024,
+  });
+  const parsed = JSON.parse(stdout);
+  return {
+    date,
+    difficulty,
+    title,
+    author: parsed.author || 'Rebusache',
+    copyright: parsed.copyright || `${year} Rebusache`,
+    width: parsed.width,
+    height: parsed.height,
+    seed: parsed.seed ?? seed,
+    words_source: parsed.words_source || wordlist,
+    fold_diacritics: Boolean(parsed.fold_diacritics),
+    grid: parsed.grid,
+    across: parsed.across,
+    down: parsed.down,
+  };
+}
+
+async function generateGridWithXwords({ xwordsBin, wordsDir, date, difficulty, opts, dexClient = null }) {
+  const preset = DIFFICULTY_PRESETS[difficulty];
+  const maxAttempts = dexClient
+    ? (opts.maxGridAttempts ?? preset.maxGridAttempts ?? 1)
+    : 3;
 
   let lastErr = null;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  let bestRejected = null;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const seed = deriveSeed(date, difficulty, opts.seedSalt, attempt);
-    const args = [
-      '--generate',
-      preset.size,
-      '-w',
-      wordlist,
-      '--words-dir',
-      wordsDir,
-      '--seed',
-      String(seed),
-      '--attempt-time',
-      String(preset.attemptTime),
-      '--max-time',
-      String(preset.maxTime),
-      '-f',
-      'json',
-      '-t',
-      title,
-      '-a',
-      'Rebusache',
-      '-c',
-      `${year} Rebusache`,
-    ];
-
-    if (opts.foldDiacritics) {
-      args.push('--fold-diacritics');
-    }
-
+    let puzzle;
     try {
-      const { stdout } = await execFileAsync(xwordsBin, args, {
-        maxBuffer: 10 * 1024 * 1024,
-      });
-      const parsed = JSON.parse(stdout);
-      return {
-        date,
-        difficulty,
-        title,
-        author: parsed.author || 'Rebusache',
-        copyright: parsed.copyright || `${year} Rebusache`,
-        width: parsed.width,
-        height: parsed.height,
-        seed: parsed.seed ?? seed,
-        words_source: parsed.words_source || wordlist,
-        fold_diacritics: Boolean(parsed.fold_diacritics),
-        grid: parsed.grid,
-        across: parsed.across,
-        down: parsed.down,
-      };
+      puzzle = await runXwordsOnce({ xwordsBin, wordsDir, date, difficulty, seed, opts });
     } catch (err) {
       lastErr = err;
+      continue;
     }
+
+    if (!dexClient) {
+      return { puzzle, dexDefinitions: null, dexSummary: null, attempts: attempt + 1 };
+    }
+
+    const dexSummary = await evaluateGridWithDex(puzzle, dexClient, preset.dexGate);
+    if (dexSummary.passed) {
+      return {
+        puzzle,
+        dexDefinitions: dexSummary.dexDefinitions,
+        dexSummary,
+        attempts: attempt + 1,
+      };
+    }
+
+    if (!bestRejected || isBetterDexSummary(dexSummary, bestRejected.dexSummary)) {
+      bestRejected = { puzzle, dexSummary, attempts: attempt + 1 };
+    }
+  }
+
+  if (bestRejected) {
+    const { invalid, obscure, colloquial, specialist } = bestRejected.dexSummary.counts;
+    const flaggedPreview = bestRejected.dexSummary.flagged
+      .filter((f) => f.status === 'invalid' || f.status === 'obscure')
+      .slice(0, 8)
+      .map((f) => `${f.word}(${f.status})`)
+      .join(', ');
+    throw new Error(
+      `no grid passed DEX gate after ${maxAttempts} attempts (best@${bestRejected.attempts}: ` +
+        `inv=${invalid} obs=${obscure} col=${colloquial} spec=${specialist}` +
+        `${flaggedPreview ? `; flagged: ${flaggedPreview}` : ''})`,
+    );
   }
 
   throw new Error(
@@ -790,10 +987,11 @@ class OpenAiClueClient {
   async chatJson(
     systemPrompt,
     userPrompt,
-    { tools = null, onToolCall = null, jsonSchema = null, maxToolRounds = 6 } = {},
+    { tools = null, onToolCall = null, jsonSchema = null, fewShotMessages = [], maxToolRounds = 6 } = {},
   ) {
     const messages = [
       { role: 'system', content: systemPrompt },
+      ...(Array.isArray(fewShotMessages) ? fewShotMessages : []),
       { role: 'user', content: userPrompt },
     ];
 
@@ -877,11 +1075,75 @@ function extractJsonObject(rawText) {
   throw new Error(`Could not parse JSON object from LLM response: ${rawText.slice(0, 200)}`);
 }
 
-function validateClue(clueRaw, answer) {
+const MAX_CLUE_WORDS = 20;
+const MIN_VERBATIM_DEX_WORDS = 12;
+
+function normalizeForCopyCheck(text) {
+  return foldRomanian(text)
+    .toLocaleLowerCase('ro-RO')
+    .replace(/[^\p{L}\d\s]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function longestCommonWordRun(a, b) {
+  const wordsA = normalizeForCopyCheck(a).split(' ').filter(Boolean);
+  const wordsB = normalizeForCopyCheck(b).split(' ').filter(Boolean);
+  if (wordsA.length === 0 || wordsB.length === 0) return 0;
+  let prev = new Array(wordsB.length + 1).fill(0);
+  let best = 0;
+  for (const wa of wordsA) {
+    const cur = new Array(wordsB.length + 1).fill(0);
+    for (let j = 1; j <= wordsB.length; j++) {
+      if (wa === wordsB[j - 1]) {
+        cur[j] = prev[j - 1] + 1;
+        if (cur[j] > best) best = cur[j];
+      }
+    }
+    prev = cur;
+  }
+  return best;
+}
+
+function dexGlossText(entry) {
+  if (!entry || !Array.isArray(entry.definitions) || entry.definitions.length === 0) return null;
+  return entry.definitions.map((d) => String(d?.text || '')).join(' ');
+}
+
+function validateClue(clueRaw, answer, dexText = null) {
   if (typeof clueRaw !== 'string') return { ok: false, reason: 'lipsă' };
   let clue = normalizeRomanianText(clueRaw).replace(/^["„”]+|["„”]+$/g, '').trim();
-  if (/^(?:tbd|todo|\.{2,}|…+|definiție pentru)/i.test(clue)) {
+  if (/^(?:tbd|todo|\.{2,}|…+|definiți[ae] pentru)/i.test(clue)) {
     return { ok: false, reason: 'placeholder — scrie o definiție reală', rejectedClue: clue };
+  }
+  if (/…|\.\.\./.test(clue)) {
+    return { ok: false, reason: 'conține text trunchiat (…)', rejectedClue: clue };
+  }
+  const artifact = findDictionaryArtifact(clue);
+  if (artifact) {
+    return { ok: false, reason: `conține elemente de dicționar: ${artifact}`, rejectedClue: clue };
+  }
+  if (/\([^)]*\s[^)]*\)/.test(clue)) {
+    return {
+      ok: false,
+      reason: 'conține paranteze explicative de dicționar — reformulează fără paranteze',
+      rejectedClue: clue,
+    };
+  }
+  const wordCount = (clue.match(/[\p{L}\d]+/gu) || []).length;
+  if (wordCount > MAX_CLUE_WORDS) {
+    return {
+      ok: false,
+      reason: `prea lungă (${wordCount} cuvinte; maxim ${MAX_CLUE_WORDS}) — fii concis`,
+      rejectedClue: clue,
+    };
+  }
+  if (dexText && longestCommonWordRun(clue, dexText) >= MIN_VERBATIM_DEX_WORDS) {
+    return {
+      ok: false,
+      reason: 'copiată din glosa DEX — reformulează cu propriile cuvinte',
+      rejectedClue: clue,
+    };
   }
   if (clue.length < 4) {
     return { ok: false, reason: 'prea scurtă', rejectedClue: clue };
@@ -935,9 +1197,9 @@ function buildCluePrompts(slots, difficulty, { repairHistory = null, dexDefiniti
     'Ești redactor de rebusuri în limba română („Rebusache”).',
     `Nivel: ${preset.clueStyle}`,
     'Reguli:',
-    '1. Definiții concise (3–12 cuvinte), cu diacritice corecte (ă, â, î, ș, ț — cu virgulă). Fără introduceri de tip „Cuvânt care înseamnă”.',
+    '1. Definiții concise de rebus (3–12 cuvinte, niciodată mai mult de 20), cu diacritice corecte (ă, â, î, ș, ț — cu virgulă). Fără introduceri de tip „Cuvânt care înseamnă”. Reformulează cu propriile cuvinte — NU copia glosa DEX, nici integral, nici în fragmente lungi: păstrează doar sensul principal, fără paranteze explicative, enumerări lungi, „etc.” sau fragmente trunchiate („…”/„...”).',
     '2. NU folosi cuvântul-răspuns, variante fără/cu alte diacritice sau cuvinte evidente din aceeași familie lexicală (ex.: pentru „PĂȘI” nu folosi „pași”; pentru „PIUA” nu folosi „piuă”; pentru „URMA” nu folosi „urmă”).',
-    '3. Respectă forma gramaticală (infinitiv (ex. „A alerga”), plural, genul exact). Exprimă natural registrul (înv., reg., rar) fără etichete brute de dicționar precum „(pop. și fam.)”, „(rar)”, „s. f.”, „vb. IV”.',
+    '3. Respectă forma gramaticală (infinitiv (ex. „A alerga”), plural, genul exact). Exprimă natural registrul (înv., reg., rar) fără etichete brute de dicționar precum „(pop. și fam.)”, „(rar)”, „(Fam.)”, „(s. f.)”, „(vb. IV.)”, fără simboluri „♦”/„◊”, fără numerotare de sensuri („1.”, „2.”) și fără prescurtări precum „p. ext.”.',
     '4. Răspunde STRICT cu un obiect JSON valid având exact cheile cerute și definițiile ca string.',
     ...groundingRules,
   ].join('\n');
@@ -979,7 +1241,57 @@ function buildCluePrompts(slots, difficulty, { repairHistory = null, dexDefiniti
     'Returnează doar obiectul JSON cu definiția completă în limba română pentru fiecare cod din listă.',
   ].join('\n');
 
-  return { systemPrompt, userPrompt };
+  let fewShotMessages = [];
+  if (dexMode !== 'tool') {
+    if (isRepair) {
+      fewShotMessages = [
+        {
+          role: 'user',
+          content: [
+            `Corectează definițiile respinse (${preset.label}):`,
+            dexMode === 'prefetch'
+              ? '- X1: PĂȘI — (vb. IV.) 1. A face unul sau mai mulți pași, a înainta mergând pe jos; a călca.'
+              : '- X1: PĂȘI',
+            '  [Respinsă: „A face unul sau mai mulți pași.” (conține cuvântul interzis „pași”) | NU folosi: „pași”]',
+          ].join('\n'),
+        },
+        {
+          role: 'assistant',
+          content: JSON.stringify({
+            X1: 'A înainta mergând pe jos; a călca.',
+          }),
+        },
+      ];
+    } else {
+      fewShotMessages = [
+        {
+          role: 'user',
+          content: [
+            `Scrie definiții de rebus (${preset.label}) pentru:`,
+            dexMode === 'prefetch'
+              ? '- X1: CAIAC — (s. n.) Ambarcațiune ușoară de sport, propulsată cu o padelă cu două pale.'
+              : '- X1: CAIAC',
+            dexMode === 'prefetch'
+              ? '- Y2: PĂȘI — (vb. IV.) 1. A face unul sau mai mulți pași, a înainta mergând pe jos; a călca.'
+              : '- Y2: PĂȘI',
+            dexMode === 'prefetch'
+              ? '- Z3: CIOLAN — (s. n.) Os (mare) de animal (tăiat, cu sau fără carne pe el) sau os de om.'
+              : '- Z3: CIOLAN',
+          ].join('\n'),
+        },
+        {
+          role: 'assistant',
+          content: JSON.stringify({
+            X1: 'Ambarcațiune ușoară de sport, condusă cu padela.',
+            Y2: 'A înainta mergând pe jos; a călca.',
+            Z3: 'Os mare de animal, cu sau fără carne.',
+          }),
+        },
+      ];
+    }
+  }
+
+  return { systemPrompt, userPrompt, fewShotMessages };
 }
 
 async function handleDexToolCall(call, dexClient) {
@@ -1041,7 +1353,11 @@ function chunkArray(items, chunkSize) {
   return chunks;
 }
 
-async function fillCluesForPuzzle(puzzle, llmClient, { skipLlm, dexClient, dexMode, batchSize = 15 }) {
+async function fillCluesForPuzzle(
+  puzzle,
+  llmClient,
+  { skipLlm, dexClient, dexMode, batchSize = 15, prefetchedDexDefinitions = null },
+) {
   const slots = [
     ...puzzle.across.map((e) => ({
       id: `A${e.number}`,
@@ -1074,7 +1390,7 @@ async function fillCluesForPuzzle(puzzle, llmClient, { skipLlm, dexClient, dexMo
   }
 
   if (effectiveDexMode === 'prefetch' && dexClient) {
-    dexDefinitions = await dexClient.lookupMany(slots.map((s) => s.answer));
+    dexDefinitions = prefetchedDexDefinitions ?? (await dexClient.lookupMany(slots.map((s) => s.answer)));
   }
 
   const MAX_CLUE_ROUNDS = 4;
@@ -1092,7 +1408,7 @@ async function fillCluesForPuzzle(puzzle, llmClient, { skipLlm, dexClient, dexMo
       const batch = batches[bIdx];
       let batchResult;
       try {
-        const { systemPrompt, userPrompt } = buildCluePrompts(batch, puzzle.difficulty, {
+        const { systemPrompt, userPrompt, fewShotMessages } = buildCluePrompts(batch, puzzle.difficulty, {
           repairHistory: round > 1 ? repairHistory : null,
           dexDefinitions,
           dexMode: effectiveDexMode,
@@ -1104,9 +1420,13 @@ async function fillCluesForPuzzle(puzzle, llmClient, { skipLlm, dexClient, dexMo
             tools: [DEX_OPENAI_TOOL],
             onToolCall: (call) => handleDexToolCall(call, dexClient),
             jsonSchema,
+            fewShotMessages,
           });
         } else {
-          batchResult = await llmClient.chatJson(systemPrompt, userPrompt, { jsonSchema });
+          batchResult = await llmClient.chatJson(systemPrompt, userPrompt, {
+            jsonSchema,
+            fewShotMessages,
+          });
         }
       } catch (err) {
         if (err instanceof ToolsUnsupportedError && dexClient) {
@@ -1134,7 +1454,12 @@ async function fillCluesForPuzzle(puzzle, llmClient, { skipLlm, dexClient, dexMo
         jsonMap[slot.answer] ??
         jsonMap[slot.answer.toLowerCase()];
 
-      const check = validateClue(candidate, slot.answer);
+      let slotDexText = null;
+      if (dexDefinitions) {
+        const dexKey = normalizeRomanianText(slot.answer).toLocaleLowerCase('ro-RO');
+        slotDexText = dexGlossText(dexDefinitions.get(dexKey));
+      }
+      const check = validateClue(candidate, slot.answer, slotDexText);
       if (check.ok) {
         resolvedClues.set(slot.id, check.clue);
       } else {
@@ -1158,7 +1483,7 @@ async function fillCluesForPuzzle(puzzle, llmClient, { skipLlm, dexClient, dexMo
         const history = repairHistory.get(s.id);
         const last = history?.[history.length - 1];
         if (!last) return `${s.id}(${s.answer})`;
-        const snippet = last.rejectedClue ? ` -> „${last.rejectedClue.slice(0, 80)}”` : '';
+        const snippet = last.rejectedClue ? ` -> „${last.rejectedClue.slice(0, 200)}”` : '';
         return `${s.id}(${s.answer}: ${last.reason}${snippet})`;
       })
       .join(', ');
@@ -1253,31 +1578,32 @@ function runStats(opts) {
 
   const today = localIsoDate();
   let totalPuzzles = 0;
-  let futureDays = 0;
+  let futureSlots = 0;
+  let weekendDays = 0;
   let missingFiles = 0;
   const incompleteDays = [];
+  const weekends = new Set();
 
   for (const date of dates) {
-    if (date > today) futureDays++;
+    const scheduled = getScheduledDifficulty(date);
+    if (!scheduled) continue;
+    weekendDays++;
+    weekends.add(getWeekendCycleFriday(date));
+    if (date > today) futureSlots++;
     const day = manifest.days[date];
-    const missingDiffs = [];
-    for (const diff of DIFFICULTIES) {
-      if (!day?.[diff]) {
-        missingDiffs.push(diff);
-      } else {
-        totalPuzzles++;
-        const fullPath = resolvePublicFile(opts.outputDir, day[diff].file);
-        if (!existsSync(fullPath)) missingFiles++;
-      }
-    }
-    if (missingDiffs.length > 0) {
-      incompleteDays.push(`${date} (missing: ${missingDiffs.join(', ')})`);
+    if (!day?.[scheduled]) {
+      incompleteDays.push(`${date} (missing: ${scheduled})`);
+    } else {
+      totalPuzzles++;
+      const fullPath = resolvePublicFile(opts.outputDir, day[scheduled].file);
+      if (!existsSync(fullPath)) missingFiles++;
     }
   }
 
   console.log(`Puzzles directory : ${relative(REPO_ROOT, opts.outputDir)}`);
   console.log(`Date range        : ${dates[0]} .. ${dates[dates.length - 1]}`);
-  console.log(`Total days        : ${dates.length} (${futureDays} scheduled in the future relative to ${today})`);
+  console.log(`Weekends          : ${weekends.size}`);
+  console.log(`Weekend days      : ${weekendDays} (${futureSlots} scheduled in the future relative to ${today})`);
   console.log(`Total puzzles     : ${totalPuzzles}`);
   if (missingFiles > 0) {
     console.log(`Missing files     : ${missingFiles} (run with --force to regenerate)`);
@@ -1378,24 +1704,24 @@ async function main() {
     rangeEnd = extensionEnd;
     rangeDays = extensionDates.length;
 
-    // Backfill missing difficulty slots on existing dates (gaps left by failures/interrupts).
+    // Backfill missing scheduled slots on existing dates (gaps left by failures/interrupts).
     const backfillDates = new Set();
     for (const date of existingDates) {
       if (opts.end && date > opts.end) continue;
-      for (const difficulty of opts.difficulties) {
-        if (!existingFileFor(date, difficulty)) {
-          tasks.push({ date, difficulty });
-          backfillDates.add(date);
-        }
+      const difficulty = getScheduledDifficulty(date);
+      if (!difficulty || !opts.difficulties.includes(difficulty)) continue;
+      if (!existingFileFor(date, difficulty)) {
+        tasks.push({ date, difficulty });
+        backfillDates.add(date);
       }
     }
     backfillDays = backfillDates.size;
     backfillCount = tasks.length;
 
     for (const date of extensionDates) {
-      for (const difficulty of opts.difficulties) {
-        tasks.push({ date, difficulty });
-      }
+      const difficulty = getScheduledDifficulty(date);
+      if (!difficulty || !opts.difficulties.includes(difficulty)) continue;
+      tasks.push({ date, difficulty });
     }
   } else {
     // Determine start & end dates
@@ -1418,17 +1744,12 @@ async function main() {
     rangeEnd = endDate;
     rangeDays = dates.length;
 
-    // Build work queue
-    for (const date of dates) {
-      for (const difficulty of opts.difficulties) {
-        const existingFileOk = existingFileFor(date, difficulty);
-        if (!opts.force && existingFileOk) {
-          skippedExisting++;
-          continue;
-        }
-        tasks.push({ date, difficulty });
-      }
-    }
+    // Build work queue: only Friday easy, Saturday normal, Sunday hard.
+    const planned = buildWeekendTasks(dates, opts.difficulties, existingFileFor, {
+      force: opts.force,
+    });
+    tasks.push(...planned.tasks);
+    skippedExisting = planned.skippedExisting;
   }
 
   console.log('=== Rebusache Puzzle Generation Pipeline ===');
@@ -1447,6 +1768,7 @@ async function main() {
     console.log(`Date range   : ${rangeStart} .. ${rangeEnd} (${rangeDays} day(s))`);
   }
   console.log(`Difficulties : ${opts.difficulties.join(', ')}`);
+  console.log('Schedule     : Friday=easy, Saturday=normal, Sunday=hard (unlock 02:00 local)');
   console.log(
     isContinue
       ? `To generate  : ${tasks.length} puzzle(s)`
@@ -1457,7 +1779,7 @@ async function main() {
   );
   console.log(
     `DEX ground   : ${
-      opts.skipLlm || opts.dexMode === 'off'
+      opts.dexMode === 'off'
         ? 'OFF'
         : `${opts.dexMode} (${opts.dexBaseUrl}, cache: ${relative(REPO_ROOT, opts.dexCache)})`
     }`,
@@ -1476,7 +1798,11 @@ async function main() {
   }
 
   if (tasks.length === 0) {
-    console.log('\nEverything in the requested range is already generated. Use --force to regenerate.');
+    console.log(
+      skippedExisting > 0
+        ? '\nEverything in the requested range is already generated. Use --force to regenerate.'
+        : '\nNo scheduled weekend puzzles in the requested range (Friday=easy, Saturday=normal, Sunday=hard).',
+    );
     return;
   }
 
@@ -1493,7 +1819,7 @@ async function main() {
 
   const llmClient = opts.skipLlm ? null : new OpenAiClueClient(opts);
   const dexClient =
-    !opts.skipLlm && opts.dexMode !== 'off'
+    opts.dexMode !== 'off'
       ? createDexClient({
           baseUrl: opts.dexBaseUrl,
           cachePath: opts.dexCache,
@@ -1526,12 +1852,13 @@ async function main() {
       const t0 = Date.now();
 
       try {
-        const puzzle = await generateGridWithXwords({
+        const { puzzle, dexDefinitions, dexSummary, attempts } = await generateGridWithXwords({
           xwordsBin: opts.xwordsBin,
           wordsDir: opts.wordsDir,
           date,
           difficulty,
           opts,
+          dexClient,
         });
 
         await fillCluesForPuzzle(puzzle, llmClient, {
@@ -1539,6 +1866,7 @@ async function main() {
           dexClient,
           dexMode: opts.dexMode,
           batchSize: opts.batchSize,
+          prefetchedDexDefinitions: dexDefinitions,
         });
 
         const info = writeObfuscatedPuzzle(opts.outputDir, puzzle, opts.obfKey);
@@ -1548,9 +1876,26 @@ async function main() {
 
         succeeded++;
         const sec = ((Date.now() - t0) / 1000).toFixed(1);
+        let dexNote = '';
+        if (dexSummary) {
+          const { invalid, obscure, colloquial, specialist } = dexSummary.counts;
+          dexNote = dexSummary.passed
+            ? ` [DEX ok@${attempts}]`
+            : ` [DEX best@${attempts}: inv=${invalid} obs=${obscure} col=${colloquial} spec=${specialist}]`;
+        }
         console.log(
-          `${tag} OK (${puzzle.width}x${puzzle.height}, ${info.wordCount} words, ${sec}s) -> ${info.file}`,
+          `${tag} OK (${puzzle.width}x${puzzle.height}, ${info.wordCount} words, ${sec}s)${dexNote} -> ${info.file}`,
         );
+        if (dexSummary && !dexSummary.passed && dexSummary.flagged.length > 0) {
+          const preview = dexSummary.flagged
+            .filter((f) => f.status === 'invalid' || f.status === 'obscure')
+            .slice(0, 6)
+            .map((f) => `${f.word}(${f.status})`)
+            .join(', ');
+          if (preview) {
+            console.log(`${' '.repeat(tag.length)}   flagged: ${preview}`);
+          }
+        }
       } catch (err) {
         failed++;
         const msg = err instanceof Error ? err.message : String(err);

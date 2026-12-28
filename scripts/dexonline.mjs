@@ -24,7 +24,8 @@ export const DEFAULT_DEX_BASE_URL = 'https://dexonline.ro';
 export const DEFAULT_DEX_CACHE_PATH = resolve(REPO_ROOT, '.cache/dexonline.json');
 export const DEFAULT_DEX_DELAY_MS = 200;
 
-const CACHE_SCHEMA_VERSION = 2;
+const CACHE_SCHEMA_VERSION = 5;
+const STORED_DEFINITION_MAX_CHARS = 500;
 
 const FOLD_MAP = {
   ă: 'a',
@@ -127,6 +128,109 @@ function truncateOnWord(text, maxLength) {
     '',
   );
   return `${trimmed}…`;
+}
+
+const DANGLING_TAIL_RE =
+  /\s+(?:a|al|ai|ale|de|din|dintr-un|dintr-o|în|într-un|într-o|la|cu|pe|pentru|prin|spre|către|până|sau|ori|și|ca|care|ce|un|o|unei|unui|cel|cea|cei|cele|se|să|este|fi)$/i;
+
+const DICT_LABEL_WORDS =
+  'Fam|Pop|Înv|Învechit|Reg|Regional|Rar|Arg|Arh|Bot|Zool|Chim|Med|Anat|Geol|Mat|Fiz|Arhit|Teh|Jur|Bis|Mitol|Muz|Cin|Mar|Mil|Agr|Astron|Lingv|Poligr|Tipogr|Sport|Inform|Econ|Fil|Psih|Gram|Concr|Fig|La pl|Prin ext|P\\.\\s*ext|Loc\\.\\s*(?:adj|adv|s\\.|vb\\.)|s\\.\\s*[mfn]|adj|adv|vb\\.?\\s*[IVX]*|subst|interj|prep|conj|pron|Tranz|Intranz|Refl';
+const DICT_PAREN_PATTERN = `\\(\\s*(?:${DICT_LABEL_WORDS})(?:[.\\s][^)]*)?\\)`;
+const DICT_PAREN_RE = new RegExp(DICT_PAREN_PATTERN, 'gi');
+const DICT_PAREN_TEST_RE = new RegExp(DICT_PAREN_PATTERN, 'i');
+const DICT_INLINE_PATTERN =
+  '\\b(?:p\\.\\s*ext\\.|prin ext\\.|loc\\.\\s*adj\\.|loc\\.\\s*adv\\.|s\\.\\s*[mfn]\\.|vb\\.\\s*[IVX]+\\.?|subst\\.|adj\\.|adv\\.|interj\\.|prep\\.|conj\\.|pron\\.|Tranz\\.|Intranz\\.|Refl\\.)';
+const DICT_INLINE_ARTIFACT_RE = new RegExp(DICT_INLINE_PATTERN, 'gi');
+const DICT_INLINE_TEST_RE = new RegExp(DICT_INLINE_PATTERN, 'i');
+
+/** Returns a reason when a clue contains raw dictionary markup/labels. */
+export function findDictionaryArtifact(text) {
+  const value = String(text ?? '');
+  if (/[♦◊]/.test(value)) return 'simbol de dicționar (♦/◊)';
+  if (DICT_PAREN_TEST_RE.test(value)) return 'etichetă de dicționar între paranteze';
+  if (/^\s*\d+[.)]\s/.test(value)) return 'numerotare de sens din dicționar';
+  if (DICT_INLINE_TEST_RE.test(value)) return 'abreviere de dicționar (p. ext., s. f., vb. etc.)';
+  return null;
+}
+
+function cleanDefinitionForPrompt(text) {
+  let out = String(text ?? '').trim();
+  if (!out) return '';
+
+  const markerIdx = out.search(/[♦◊]/);
+  if (markerIdx >= 0) out = out.slice(0, markerIdx).trim();
+
+  out = out
+    .replace(/\(\s*Despre\b[^)]*\)/gi, ' ')
+    .replace(DICT_PAREN_RE, ' ')
+    .replace(DICT_INLINE_ARTIFACT_RE, ' ')
+    .replace(/(^|[.;]\s+)\d+[.)]\s+(?=[A-ZĂÂÎȘȚ])/g, '$1')
+    .replace(/^\s*\d+[.)]\s+/, '')
+    .replace(/^\s*(?:și|sau)\s+/i, '')
+    .replace(/\s+([,.;:!?])/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  return out;
+}
+
+function cleanTailForPrompt(text) {
+  let out = String(text ?? '').trim();
+  for (let i = 0; i < 4; i++) {
+    const next = out
+      .replace(/\s+\d+[.)]\s*$/, '')
+      .replace(/[\s,;:–—-]+$/, '')
+      .replace(DANGLING_TAIL_RE, '')
+      .trim();
+    if (next === out) break;
+    out = next;
+  }
+  return out;
+}
+
+function lastClauseBoundary(text, maxIndex = text.length) {
+  let best = -1;
+  for (let i = Math.min(maxIndex, text.length) - 1; i >= 0; i--) {
+    const ch = text[i];
+    if (ch !== ';' && ch !== '.' && ch !== '!' && ch !== '?') continue;
+    if (ch === '.' && /\d/.test(text[i - 1] || '') && /\d/.test(text[i + 1] || '')) continue;
+    if (i + 1 < text.length && !/\s/.test(text[i + 1])) continue;
+    best = i;
+    break;
+  }
+  return best;
+}
+
+/**
+ * Produces a prompt-safe definition excerpt: never leaves a truncation
+ * ellipsis or cuts in the middle of a multi-sense definition.
+ */
+function truncateForPrompt(text, maxChars) {
+  let out = String(text ?? '').trim();
+  if (!out) return '';
+
+  const ellipsisIdx = out.indexOf('…');
+  if (ellipsisIdx !== -1) {
+    const head = out.slice(0, ellipsisIdx);
+    const boundary = lastClauseBoundary(head);
+    out = boundary > 20 ? head.slice(0, boundary + 1) : head;
+  }
+
+  if (out.length > maxChars) {
+    const previousBoundary = lastClauseBoundary(out, maxChars);
+    if (previousBoundary > maxChars * 0.4) {
+      out = out.slice(0, previousBoundary + 1);
+    } else {
+      const cut = out.slice(0, maxChars);
+      const lastSpace = cut.lastIndexOf(' ');
+      const spaceCut = lastSpace > maxChars * 0.55 ? lastSpace : maxChars;
+      out = cut.slice(0, spaceCut);
+    }
+  }
+
+  out = cleanTailForPrompt(out);
+  if (out && !/[.!?]$/.test(out)) out += '.';
+  return out;
 }
 
 /**
@@ -237,6 +341,22 @@ function extractHeadwordInfo(htmlRep, plainText) {
     headerSlice = headerSlice.slice(0, posCut.index);
   }
   headerSlice = headerSlice.slice(0, 70).trim();
+
+  // For v1 cache entries that lacked `htmlRep`, `rawHead` may be `"OALĂ oale"` instead of `"OALĂ"`.
+  // Trim trailing lowercase plural/variant tokens when the first token is already an uppercase headword.
+  if (!htmlRep && headLower.includes(' ')) {
+    const firstSpace = head.indexOf(' ');
+    const firstTok = head.slice(0, firstSpace);
+    const restTok = head.slice(firstSpace + 1).trim();
+    if (/^[A-ZĂÂÎȘȚ-]{2,}$/.test(firstTok) && /^[a-zăâîșț]/.test(restTok)) {
+      head = firstTok;
+      return {
+        headword: head.toLocaleLowerCase('ro-RO'),
+        isMultiWord: false,
+        headerSlice,
+      };
+    }
+  }
 
   return {
     headword: headLower,
@@ -366,11 +486,23 @@ function computeRelevance(headInfo, queryExact, queryFolded, crossRefTargets) {
 }
 
 function obscurityPenalty(plainText, posGroup) {
-  let penalty = posGroup === 'interj' || posGroup === 'prep' || posGroup === 'conj' ? 3 : 0;
-  if (/\((?:Rar|Înv\.|Îvr|Îvp|Arg\.|La pl\.)/i.test(plainText.slice(0, 90))) {
-    penalty += 1;
+  const head = plainText.slice(0, 100);
+  if (posGroup === 'pref' || /element de compunere/i.test(head)) {
+    return 4;
   }
-  return penalty;
+  if (/\((?:Înv\.?|Învechit|Îvr|Îvp|Reg\.?|Regional|Rar|Arg\.?)/i.test(head)) {
+    return 4;
+  }
+  if (posGroup === 'interj') {
+    return 3;
+  }
+  if (/\((?:Pop\.?|Fam\.?|La pl\.?)/i.test(head)) {
+    return 1.5;
+  }
+  if (posGroup === 'prep' || posGroup === 'conj' || posGroup === 'pron') {
+    return 1;
+  }
+  return 0;
 }
 
 function definitionBodyText(plainText) {
@@ -498,6 +630,11 @@ function selectBestDefinitionsWithMeta(rawDefinitions, maxDefs = 2, maxLength = 
     crossRefNonStub.length > 0 ? Math.min(...crossRefNonStub.map((x) => x.tier)) : Infinity;
   const ignoreCrossRef = exactNonStub.length > 0 && minExactTier <= minCrossRefTier;
 
+  // Keep exact matches separate from diacritic-folded matches (relevance 2).
+  // A folded match is only used when no exact headword exists, and is stored
+  // for reference; classifyDexEntry still rejects folded-only matches so the
+  // grid never uses a word whose diacritics differ from the DEX headword
+  // (e.g. CARA vs CĂRA).
   const groupA = nonStub.filter((item) =>
     ignoreCrossRef ? item.relevance === 0 || item.relevance === 1 : item.relevance <= 1,
   );
@@ -599,6 +736,131 @@ export function selectBestDefinitions(rawDefinitions, maxDefs = 2, maxLength = 2
   return selectBestDefinitionsWithMeta(rawDefinitions, maxDefs, maxLength, queryWord).definitions;
 }
 
+const OBSCURE_TAG_RE =
+  /\((?:[^)]*\b)?(?:Înv\.?|Învechit|Îvr|Îvp|Reg\.?|Regional|Rar|Arg\.?)\b/i;
+const COLLOQUIAL_TAG_RE = /\((?:[^)]*\b)?(?:Pop\.?|Fam\.?)\b/i;
+const SPECIALIST_TAG_RE =
+  /\((?:[^)]*\b)?(?:Bot\.?|Zool\.?|Chim\.?|Med\.?|Anat\.?|Geol\.?|Mat\.?|Fiz\.?|Arhit\.?|Teh\.?|Jur\.?|Bis\.?|Mitol\.?|Muz\.?|Cin\.?|Mar\.?|Mil\.?|Agr\.?|Astron\.?|Lingv\.?|Poligr\.?|Tipogr\.?|Sport|Inform\.?|Econ\.?|Fil\.?|Psih\.?|Gram\.?)\b/i;
+const ANIMAL_CALL_RE = /strigăt cu care se mână|îndeamnă la mers animalele/i;
+const FOREIGN_ONLY_RE = /\bCuv\.\s*(?:engl|fr|germ|it|lat)\./i;
+
+function extractDefinitionHeader(rawPlain) {
+  // Take only the leading headword/register header before sense "1." or "2." / "♦"
+  // so secondary senses like "3. (Rar) Adiere" do not mark everyday words like ABUR/JAF as obscure.
+  const firstSense = rawPlain.split(/\s+(?:2\.|3\.|4\.|♦|◊)/)[0] || rawPlain;
+  return firstSense.slice(0, 120);
+}
+
+/**
+ * Classifies a DEX entry's suitability for crossword play across difficulty tiers.
+ * Returns `{ status, penalty, reason }` where status is one of:
+ *   'common' | 'specialist' | 'colloquial' | 'obscure' | 'invalid'
+ */
+export function classifyDexEntry(entry, queryWord = '') {
+  const effectiveQuery = String(queryWord || entry?.word || '').trim();
+  const queryExact = stripStressAccents(normalizeRomanian(effectiveQuery)).toLocaleLowerCase('ro-RO');
+  const queryFolded = foldRomanianLower(queryExact);
+
+  if (!entry || !Array.isArray(entry.definitions) || entry.definitions.length === 0) {
+    return {
+      status: 'invalid',
+      penalty: 100,
+      reason: entry?.error ? 'eroare lookup DEX' : 'lipsă din DEX',
+    };
+  }
+
+  const parsed = entry.definitions
+    .map((def, idx) => {
+      const source = String(def.sourceName || def.source || 'DEX');
+      const meta = getSourceMeta(source);
+      const rawPlain = def.htmlRep
+        ? htmlRepToRawPlainText(def.htmlRep)
+        : normalizeRomanian(String(def.internalRep || def.text || '')).replace(/\s+/g, ' ').trim();
+      const headInfo = extractHeadwordInfo(def.htmlRep || '', rawPlain);
+      const posGroup = extractPosGroup(rawPlain);
+      const crossRefTarget = parseBareCrossRef(rawPlain);
+      return { source, tier: meta.tier, rank: meta.rank, idx, rawPlain, headInfo, posGroup, crossRefTarget };
+    })
+    .filter((item) => item.rawPlain.length >= 8 && !isNonDefinitionSource(item.source));
+
+  if (parsed.length === 0) {
+    return { status: 'invalid', penalty: 100, reason: 'fără definiții lexicografice reale' };
+  }
+
+  // Collect bare cross-ref targets matching the query word
+  const crossRefTargets = new Set();
+  if (queryExact) {
+    for (const item of parsed) {
+      if (!item.crossRefTarget) continue;
+      if (
+        !item.headInfo.isMultiWord &&
+        (item.headInfo.headword === queryExact || foldRomanianLower(item.headInfo.headword) === queryFolded)
+      ) {
+        crossRefTargets.add(item.crossRefTarget);
+      }
+    }
+  }
+
+  const validMatching = parsed.filter((item) => {
+    if (item.crossRefTarget) return false;
+    if (item.headInfo.isMultiWord && FOREIGN_ONLY_RE.test(item.rawPlain)) return false;
+    if (item.headInfo.isMultiWord) return false;
+    const rel = computeRelevance(item.headInfo, queryExact, queryFolded, crossRefTargets);
+    // Reject diacritic-folded-only matches: the grid must use the exact DEX
+    // spelling (e.g. CĂRA, not CARA).
+    return rel <= 1;
+  });
+
+  if (validMatching.length === 0) {
+    return { status: 'invalid', penalty: 100, reason: 'niciun sens relevant pentru cuvânt' };
+  }
+
+  // Classify each matching definition. Prefer Tier 1 canonical DEX (`DEX '16`, `DEX '09`)
+  // over secondary glossaries (`MDN '00`, `NODEX`, `DEXI`) that often omit register tags like (Fam.)/(Rar).
+  const minMatchingTier = Math.min(...validMatching.map((item) => item.tier));
+  const primaryMatching =
+    minMatchingTier <= 1
+      ? validMatching.filter((item) => item.tier <= 1)
+      : validMatching;
+
+  const classified = primaryMatching.map((item) => {
+    const window = extractDefinitionHeader(item.rawPlain);
+    const isHistoricalOnly = item.tier >= 3;
+    const isPrefix = item.posGroup === 'pref' || /element de compunere/i.test(window);
+    const isArchaicRegRare = OBSCURE_TAG_RE.test(window);
+    const isAnimalCall = ANIMAL_CALL_RE.test(item.rawPlain);
+    const isColloquial = COLLOQUIAL_TAG_RE.test(window) || item.posGroup === 'interj';
+    const isSpecialist = SPECIALIST_TAG_RE.test(window);
+
+    if (isHistoricalOnly) {
+      return { status: 'obscure', penalty: 40, reason: `doar dicționar istoric (${item.source})` };
+    }
+    if (isPrefix) {
+      return { status: 'obscure', penalty: 40, reason: 'element de compunere / prefix' };
+    }
+    if (isArchaicRegRare) {
+      return { status: 'obscure', penalty: 40, reason: 'înv./reg./rar/arg.' };
+    }
+    if (isAnimalCall) {
+      return { status: 'obscure', penalty: 40, reason: 'interjecție de îndemnat animale' };
+    }
+    if (isColloquial) {
+      return {
+        status: 'colloquial',
+        penalty: 12,
+        reason: item.posGroup === 'interj' ? 'interjecție' : 'pop./fam.',
+      };
+    }
+    if (isSpecialist) {
+      return { status: 'specialist', penalty: 8, reason: 'termen de specialitate' };
+    }
+    return { status: 'common', penalty: 0, reason: `sens uzual (${item.source})` };
+  });
+
+  classified.sort((a, b) => a.penalty - b.penalty);
+  return classified[0];
+}
+
 function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
@@ -664,45 +926,53 @@ export function formatDexEntryForPrompt(entry, maxCharsOrOpts = 220) {
     typeof maxCharsOrOpts === 'number' ? { maxChars: maxCharsOrOpts } : maxCharsOrOpts || {};
   const maxChars = Number.isFinite(opts.maxChars) ? Math.max(40, opts.maxChars) : 220;
   const queryWord = String(opts.answer || entry.word || '').trim();
+  const workingLimit = Math.max(maxChars * 2, STORED_DEFINITION_MAX_CHARS);
 
-  // Re-run tiering, relevance filtering, and deduplication on the fly for legacy v1 cache entries
-  const selected = selectBestDefinitionsWithMeta(entry.definitions, 2, maxChars, queryWord).definitions;
+  // Re-run tiering, relevance filtering, and deduplication on the fly for legacy cache entries.
+  // Do not pre-truncate with an ellipsis here; prompt truncation happens at clause boundaries below.
+  const selected = selectBestDefinitionsWithMeta(
+    entry.definitions,
+    2,
+    workingLimit,
+    queryWord,
+  ).definitions;
   if (selected.length === 0) {
     return null;
   }
 
   const parts = selected
-    .map((d) => stripRedundantLeadingHeadword(cleanDefinitionText(d.text, maxChars), queryWord))
+    .map((d) => stripRedundantLeadingHeadword(cleanDefinitionText(d.text, workingLimit), queryWord))
+    .map(cleanDefinitionForPrompt)
     .filter(Boolean);
 
   if (parts.length === 0) return null;
   if (parts.length === 1) {
-    return truncateOnWord(parts[0], maxChars);
+    return truncateForPrompt(parts[0], maxChars);
   }
 
   const sep = ' / ';
   const available = maxChars - sep.length;
-  let [first, second] = parts;
-  if (first.length + second.length > available) {
-    const half = Math.floor(available / 2);
-    if (first.length <= half) {
-      second = truncateOnWord(second, available - first.length);
-    } else if (second.length <= half) {
-      first = truncateOnWord(first, available - second.length);
-    } else {
-      first = truncateOnWord(first, half);
-      second = truncateOnWord(second, available - first.length);
-    }
-  }
-  return `${first}${sep}${second}`;
+  const first = truncateForPrompt(parts[0], maxChars);
+  const remaining = available - first.length;
+  if (remaining < 60) return first;
+
+  const second = truncateForPrompt(parts[1], remaining);
+  return second ? `${first}${sep}${second}` : first;
 }
 
 function isSuspectLegacyEntry(key, entry) {
   if (!entry || typeof entry !== 'object') return true;
   if (entry.v === CACHE_SCHEMA_VERSION) return false;
 
+  // Old selector versions dropped diacritic-folded senses and sometimes picked
+  // an archaic homograph first. Refetch legacy entries that currently classify
+  // as invalid/obscure; healthy common entries stay cached.
+  const status = classifyDexEntry(entry, key).status;
+  if (status === 'invalid' || status === 'obscure') return true;
+
   const defs = entry.definitions;
   if (!Array.isArray(defs) || defs.length === 0) return true;
+  if (defs.some((d) => /…/.test(String(d?.text || '')))) return true;
 
   const firstRaw = normalizeRomanian(String(defs[0]?.text || '')).replace(/\s+/g, ' ').trim();
   if (parseBareCrossRef(firstRaw)) return true;
@@ -826,7 +1096,7 @@ export function createDexClient(options = {}) {
         const { definitions, crossRefTarget } = selectBestDefinitionsWithMeta(
           payload?.definitions,
           maxDefs,
-          220,
+          STORED_DEFINITION_MAX_CHARS,
           normalizedKey,
         );
         const entry = {
@@ -939,6 +1209,7 @@ async function runCli() {
   const args = process.argv.slice(2);
   let asJson = false;
   let refresh = false;
+  let doClassify = false;
   let cachePath = DEFAULT_DEX_CACHE_PATH;
   let maxDefs = 2;
   const words = [];
@@ -954,6 +1225,7 @@ Usage:
 
 Options:
   --json               Output structured JSON
+  --classify           Classify each word's crossword suitability (common/specialist/colloquial/obscure/invalid)
   --refresh            Bypass local disk cache and re-fetch from dexonline.ro
   --max-defs <N>       Maximum distinct definitions per word (default: 2)
   --cache <path>       Cache file path (default: .cache/dexonline.json)
@@ -963,6 +1235,8 @@ Options:
       return;
     } else if (arg === '--json') {
       asJson = true;
+    } else if (arg === '--classify') {
+      doClassify = true;
     } else if (arg === '--refresh') {
       refresh = true;
     } else if (arg === '--no-cache') {
@@ -985,6 +1259,24 @@ Options:
 
   const client = createDexClient({ cachePath, maxDefs });
   const results = await client.lookupMany(words, { refresh });
+
+  if (doClassify) {
+    if (asJson) {
+      const out = {};
+      for (const [word, entry] of results.entries()) {
+        out[word] = classifyDexEntry(entry, word);
+      }
+      console.log(JSON.stringify(out, null, 2));
+      return;
+    }
+    for (const [word, entry] of results.entries()) {
+      const cls = classifyDexEntry(entry, word);
+      console.log(
+        `${word.toLocaleUpperCase('ro-RO').padEnd(10)} ${cls.status.padEnd(11)} penalty=${String(cls.penalty).padStart(3)}  ${cls.reason}`,
+      );
+    }
+    return;
+  }
 
   if (asJson) {
     const out = {};

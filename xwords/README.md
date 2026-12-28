@@ -20,25 +20,25 @@ Fast Rust crossword grid generator tailored for **Rebusache** (Romanian daily cr
 # Build release binary
 cargo build --release
 
-# Easy daily puzzle (5x5 procedural grid, common Romanian words, JSON output)
+# Easy daily puzzle (5x5 procedural grid, high-frequency Romanian words, JSON output)
 ./target/release/xwords \
   --generate 5x5 \
-  -w ro_dex_080 \
+  -w ro_freq --min-score 60 --word-bias 3.5 --best-of 12 \
   --seed 20261226 \
   -f json -l
 
 # Normal daily puzzle (8x8 procedural grid)
 ./target/release/xwords \
   --generate 8x8 \
-  -w ro_dex_080 \
+  -w ro_freq --min-score 40 --word-bias 2.5 --best-of 6 \
   --seed 20261226 \
-  --attempt-time 5 --max-time 30 \
+  --attempt-time 4 --max-time 45 \
   -f json -o normal.json -l
 
 # Hard daily puzzle (11x11 procedural grid)
 ./target/release/xwords \
   --generate 11x11 \
-  -w ro_dex_080 \
+  -w ro_freq --min-score 25 --word-bias 1.5 --best-of 4 \
   --seed 20261226 \
   --attempt-time 5 --max-time 60 \
   -f json -o hard.json -l
@@ -61,6 +61,7 @@ cargo build --release
 ## Wordlists
 
 Located in `words/`:
-- `ro_dex_080` — Most common Romanian words (easiest)
+- `ro_freq` — Frequency-ranked Romanian wordlist (`1..100` scores from `wordfreq` + `FrequencyWords` over `ro_dex_080`, stored in v2 `XWT2` bincode format; rebuilt via `node scripts/build-wordlist.mjs`)
+- `ro_dex_080` — Most common Romanian words (unweighted; legacy bincode)
 - `ro_dex_070`, `ro_dex_060`, `ro_dex_050`, `ro_dex_025` — Medium-to-challenging thresholds
 - `ro_dex_000` — Full Romanian Scrabble dictionary (hardest)

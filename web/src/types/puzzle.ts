@@ -50,18 +50,18 @@ export interface SavedPuzzleState {
   date: string;
   difficulty: Difficulty;
   cells: Record<string, SavedCell>;
+  /** Achievable score while in progress; earned score once completed */
   score: number;
+  /** Initial total maximum score for the puzzle */
   maxScore: number;
   checksUsed: number;
   revealsUsed: number;
+  checkWrongCount?: number;
+  checkPenalty?: number;
+  revealPenalty?: number;
   revealedWords: string[];
   elapsedSeconds: number;
   status: 'in_progress' | 'completed';
   updatedAt: string;
   completedAt?: string;
-}
-
-export interface UserPreferences {
-  autoOpenToday: boolean;
-  lastDifficulty: Difficulty;
 }

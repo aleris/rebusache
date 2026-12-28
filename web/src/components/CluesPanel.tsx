@@ -8,6 +8,7 @@ interface CluesPanelProps {
   savedCells: Record<string, SavedCell>;
   activeWordKey?: string;
   hoveredWordKeys: ReadonlySet<string>;
+  showAnswerWords?: boolean;
   onSelectWord: (word: IndexedWord) => void;
   onHoverWord: (wordKey: string | null) => void;
 }
@@ -17,6 +18,7 @@ export const CluesPanel: React.FC<CluesPanelProps> = ({
   savedCells,
   activeWordKey,
   hoveredWordKeys,
+  showAnswerWords = false,
   onSelectWord,
   onHoverWord,
 }) => {
@@ -89,7 +91,15 @@ export const CluesPanel: React.FC<CluesPanelProps> = ({
                 }}
               >
                 <span className="clue-num">{word.number}.</span>
-                <span className="clue-text">{word.clue}</span>
+                <span className="clue-body">
+                  <span className="clue-text">{word.clue}</span>
+                  {import.meta.env.DEV && showAnswerWords && (
+                    <>
+                      {' '}
+                      <span className="clue-dev-answer">{word.answer}</span>
+                    </>
+                  )}
+                </span>
               </button>
             </li>
           );

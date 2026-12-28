@@ -1,4 +1,4 @@
-import type { Difficulty } from '../types/puzzle';
+import type { Difficulty, SavedPuzzleState } from '../types/puzzle';
 
 export interface DifficultyConfig {
   id: Difficulty;
@@ -92,4 +92,64 @@ export function computeRevealPenalty(
 
 export function subtractPenalty(currentScore: number, penalty: number): number {
   return Math.max(0, currentScore - penalty);
+}
+
+export interface ScoreBreakdown {
+  totalMax: number;
+  currentMax: number;
+  earned: number;
+  displayScore: number;
+  displayMax: number;
+  totalPenalty: number;
+  checkPenalty: number;
+  checkWrongCount: number;
+  revealPenalty: number;
+  revealedCount: number;
+  hasPenalty: boolean;
+  isFlooredAtZero: boolean;
+  isCompleted: boolean;
+}
+
+export function computeScoreBreakdown(state: SavedPuzzleState): ScoreBreakdown {
+  const totalMax = Math.max(0, state.maxScore);
+  const currentMax = Math.max(0, state.score);
+  const isCompleted = state.status === 'completed';
+  const earned = isCompleted ? currentMax : 0;
+  const displayScore = earned;
+  const displayMax = isCompleted ? totalMax : currentMax;
+  const totalPenalty = Math.max(0, totalMax - currentMax);
+  const revealedCount = Math.max(0, state.revealsUsed ?? 0);
+  const revealPenalty =
+    typeof state.revealPenalty === 'number'
+      ? Math.max(0, state.revealPenalty)
+      : computeRevealPenalty(state.difficulty, revealedCount);
+  const checkPenalty =
+    typeof state.checkPenalty === 'number'
+      ? Math.max(0, state.checkPenalty)
+      : Math.max(0, totalPenalty - Math.min(totalPenalty, revealPenalty));
+  const checkWrongRate = DIFFICULTY_CONFIG[state.difficulty].penalties.checkWrongPerLetter;
+  const checkWrongCount =
+    typeof state.checkWrongCount === 'number'
+      ? Math.max(0, state.checkWrongCount)
+      : checkPenalty > 0 && checkWrongRate > 0
+        ? Math.round(checkPenalty / checkWrongRate)
+        : 0;
+  const hasPenalty = currentMax < totalMax;
+  const isFlooredAtZero = currentMax === 0 && checkPenalty + revealPenalty > totalMax;
+
+  return {
+    totalMax,
+    currentMax,
+    earned,
+    displayScore,
+    displayMax,
+    totalPenalty,
+    checkPenalty,
+    checkWrongCount,
+    revealPenalty,
+    revealedCount,
+    hasPenalty,
+    isFlooredAtZero,
+    isCompleted,
+  };
 }

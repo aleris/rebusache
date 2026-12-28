@@ -6,14 +6,14 @@ restarts to avoid heavy-tailed dead ends.
 
 use rand::rngs::StdRng;
 use rand::seq::SliceRandom;
-use rand::SeedableRng;
+use rand::{Rng, SeedableRng};
 use rustc_hash::FxHashSet;
 use std::time::{Duration, Instant};
 
 use crate::{
-    crossword::Crossword,
+    crossword::{Crossword, Direction},
     parse::parse_word_boundaries,
-    trie::Trie,
+    trie::{Trie, DEFAULT_WORD_SCORE},
 };
 
 use super::{
@@ -28,6 +28,8 @@ pub struct FillerConfig {
     pub random: bool,
     /// Optional deterministic seed (implies `random = true` when set via CLI).
     pub seed: Option<u64>,
+    /// Frequency bias exponent for weighted candidate shuffling (0.0 = uniform).
+    pub word_bias: f64,
     /// Total wall-clock budget in seconds across all attempts.
     pub max_time_seconds: u64,
     /// Per-attempt time budget in seconds before restarting with a new seed
@@ -42,11 +44,82 @@ impl Default for FillerConfig {
         FillerConfig {
             random: false,
             seed: None,
+            word_bias: 0.0,
             max_time_seconds: 60,
             attempt_time_seconds: 5,
             log: false,
         }
     }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct GridQuality {
+    pub min_score: u16,
+    pub p20_score: u16,
+    pub avg_score: f64,
+    pub composite: f64,
+}
+
+pub fn score_crossword(crossword: &Crossword, trie: &Trie) -> GridQuality {
+    let mut words = crossword.words(Direction::Across);
+    words.extend(crossword.words(Direction::Down));
+
+    if words.is_empty() {
+        return GridQuality {
+            min_score: 0,
+            p20_score: 0,
+            avg_score: 0.0,
+            composite: 0.0,
+        };
+    }
+
+    let mut scores: Vec<u16> = words
+        .iter()
+        .map(|w| trie.word_score(w).unwrap_or(DEFAULT_WORD_SCORE))
+        .collect();
+    scores.sort_unstable();
+
+    let min_score = scores[0];
+    let p20_score = scores[scores.len() / 5];
+    let sum: u64 = scores.iter().map(|&s| u64::from(s)).sum();
+    let avg_score = sum as f64 / scores.len() as f64;
+    let composite = f64::from(min_score) * 2.0 + avg_score + f64::from(p20_score) * 0.5;
+
+    GridQuality {
+        min_score,
+        p20_score,
+        avg_score,
+        composite,
+    }
+}
+
+fn order_candidates(
+    scored: &[(String, u16)],
+    word_bias: f64,
+    rng: Option<&mut StdRng>,
+) -> Vec<String> {
+    let Some(r) = rng else {
+        return scored.iter().map(|(w, _)| w.clone()).collect();
+    };
+
+    if word_bias <= 0.0 {
+        let mut words: Vec<String> = scored.iter().map(|(w, _)| w.clone()).collect();
+        words.shuffle(r);
+        return words;
+    }
+
+    // Efraimidis-Spirakis weighted random permutation without replacement
+    let mut keyed: Vec<(f64, &str)> = scored
+        .iter()
+        .map(|(w, score)| {
+            let weight = (f64::from(*score) / 100.0).clamp(0.01, 1.0).powf(word_bias);
+            let u: f64 = r.random_range(1e-12_f64..1.0_f64);
+            let key = u.ln() / weight;
+            (key, w.as_str())
+        })
+        .collect();
+    keyed.sort_unstable_by(|a, b| b.0.total_cmp(&a.0));
+    keyed.into_iter().map(|(_, w)| w.to_owned()).collect()
 }
 
 #[derive(Debug, Clone)]
@@ -238,7 +311,7 @@ impl<'s> Filler<'s> {
         let mut pattern_buf = Vec::with_capacity(32);
 
         // Select initial MRV slot
-        let Some((first_slot, mut first_candidates)) =
+        let Some((first_slot, first_scored)) =
             self.select_next_slot(&board, slots, &mut pattern_buf)
         else {
             if !board.contains(&' ') {
@@ -251,12 +324,11 @@ impl<'s> Filler<'s> {
             return AttemptResult::Unsatisfiable;
         };
 
-        if first_candidates.is_empty() {
+        if first_scored.is_empty() {
             return AttemptResult::Unsatisfiable;
         }
-        if let Some(ref mut r) = rng {
-            first_candidates.shuffle(*r);
-        }
+        let first_candidates =
+            order_candidates(&first_scored, self.config.word_bias, rng.as_deref_mut());
 
         let mut stack: Vec<SearchFrame> = Vec::with_capacity(slots.len());
         stack.push(SearchFrame {
@@ -378,14 +450,13 @@ impl<'s> Filler<'s> {
                         height: initial_crossword.height,
                     });
                 }
-                Some((next_slot, mut next_candidates)) => {
-                    if next_candidates.is_empty() {
+                Some((next_slot, next_scored)) => {
+                    if next_scored.is_empty() {
                         // Dead end: loop will undo this frame's placement on next iteration
                         continue;
                     }
-                    if let Some(ref mut r) = rng {
-                        next_candidates.shuffle(*r);
-                    }
+                    let next_candidates =
+                        order_candidates(&next_scored, self.config.word_bias, rng.as_deref_mut());
                     stack.push(SearchFrame {
                         candidates: next_candidates,
                         next_idx: 0,
@@ -408,7 +479,7 @@ impl<'s> Filler<'s> {
         board: &[char],
         slots: &[Slot],
         pattern_buf: &mut Vec<char>,
-    ) -> Option<(usize, Vec<String>)> {
+    ) -> Option<(usize, Vec<(String, u16)>)> {
         let mut best_idx: Option<usize> = None;
         let mut best_len: usize = usize::MAX;
         let mut best_pattern: Vec<char> = Vec::new();
@@ -418,7 +489,7 @@ impl<'s> Filler<'s> {
             if !pattern_buf.contains(&' ') {
                 continue;
             }
-            let count = self.word_cache.words(pattern_buf, self.trie).len();
+            let count = self.word_cache.words_scored(pattern_buf, self.trie).len();
             if count == 0 {
                 return Some((idx, Vec::new()));
             }
@@ -434,7 +505,10 @@ impl<'s> Filler<'s> {
         }
 
         best_idx.map(|idx| {
-            let candidates = self.word_cache.words(&best_pattern, self.trie).to_vec();
+            let candidates = self
+                .word_cache
+                .words_scored(&best_pattern, self.trie)
+                .to_vec();
             (idx, candidates)
         })
     }
@@ -510,6 +584,7 @@ XXXXX
         let cfg = FillerConfig {
             random: true,
             seed: Some(20261226),
+            word_bias: 0.0,
             max_time_seconds: 15,
             attempt_time_seconds: 5,
             log: false,
@@ -541,6 +616,7 @@ XXXXXXX
             FillerConfig {
                 random: true,
                 seed: Some(42),
+                word_bias: 0.0,
                 max_time_seconds: 15,
                 attempt_time_seconds: 3,
                 log: false,
@@ -552,5 +628,99 @@ XXXXXXX
         all_words.extend(solved.words(Direction::Down));
         let unique: HashSet<_> = all_words.iter().collect();
         assert_eq!(all_words.len(), unique.len(), "found duplicate words in grid");
+    }
+
+    #[test]
+    fn word_bias_favors_high_score_words_deterministically() {
+        // Two independent 3-letter across slots via blank rows separated by blocks
+        let grid = Crossword::parse(String::from(
+            "
+XXX
+...
+XXX
+",
+        ))
+        .unwrap();
+
+        let mut entries = Vec::new();
+        for i in 0..20u8 {
+            let a = (b'A' + (i / 5)) as char;
+            let b = (b'B' + (i % 5)) as char;
+            entries.push((format!("{a}{b}Z"), 10u16));
+        }
+        entries.push(("CAR".to_string(), 98));
+        entries.push(("DOG".to_string(), 96));
+        entries.push(("SUN".to_string(), 94));
+        let trie = Trie::build_scored(entries);
+
+        let cfg = FillerConfig {
+            random: true,
+            seed: Some(12345),
+            word_bias: 4.0,
+            max_time_seconds: 5,
+            attempt_time_seconds: 5,
+            log: false,
+        };
+        let first = Filler::new(&trie, cfg.clone()).fill(&grid).unwrap();
+        let second = Filler::new(&trie, cfg).fill(&grid).unwrap();
+        assert_eq!(first, second);
+
+        let mut high_hits = 0usize;
+        for seed in 1..=30u64 {
+            let solved = Filler::new(
+                &trie,
+                FillerConfig {
+                    random: true,
+                    seed: Some(seed),
+                    word_bias: 4.0,
+                    max_time_seconds: 5,
+                    attempt_time_seconds: 5,
+                    log: false,
+                },
+            )
+            .fill(&grid)
+            .unwrap();
+            for w in solved.words(Direction::Across) {
+                if trie.word_score(&w).unwrap_or(0) >= 90 {
+                    high_hits += 1;
+                }
+            }
+        }
+        // Out of 60 chosen words across 30 seeds (3 high / 23 total ≈ 13% uniform), bias=4.0 should pick almost exclusively high-score words
+        assert!(
+            high_hits >= 55,
+            "expected strong preference for high-score words, got {high_hits}/60"
+        );
+    }
+
+    #[test]
+    fn filter_min_score_excludes_low_score_words() {
+        let grid = Crossword::parse(String::from(
+            "
+XXX
+...
+XXX
+",
+        ))
+        .unwrap();
+
+        let trie = Trie::build_scored([
+            ("CAT", 90),
+            ("DOG", 85),
+            ("ZAP", 20),
+            ("QIX", 10),
+        ])
+        .filter_min_score(60);
+
+        let solved = Filler::new(&trie, FillerConfig::default())
+            .fill(&grid)
+            .unwrap();
+        let words = solved.words(Direction::Across);
+        assert_eq!(words.len(), 2);
+        for w in &words {
+            assert!(trie.word_score(w).unwrap_or(0) >= 60);
+        }
+        assert!(!words.contains(&"ZAP".to_string()));
+        assert!(!words.contains(&"QIX".to_string()));
     }
 }

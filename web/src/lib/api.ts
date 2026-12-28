@@ -1,34 +1,25 @@
 import type { Difficulty, PuzzleData, PuzzleManifest } from '../types/puzzle';
+import { getEffectiveNow, isDevPreviewEnabled } from './devParams';
 import { decodeManifest, decodePuzzle, puzzleFilePath } from './puzzleCodec';
-import { formatRoDateLong, getLocalIsoDate } from './romanian';
+import { formatRoDateLong } from './romanian';
+import {
+  getReleaseCutoffDate,
+  getRoWeekdayName,
+  isPuzzleReleased,
+  RELEASE_TIME_LABEL,
+} from './schedule';
 
 let rawManifestCache: PuzzleManifest | null = null;
-let filteredManifestCache: { forDate: string; includeFuture: boolean; manifest: PuzzleManifest } | null = null;
+let filteredManifestCache: {
+  cutoffDate: string;
+  includeFuture: boolean;
+  manifest: PuzzleManifest;
+} | null = null;
 const puzzleCache = new Map<string, PuzzleData>();
 
 function getCodecKey(): string | undefined {
   const envKey = import.meta.env.VITE_PUZZLE_KEY as string | undefined;
   return envKey && envKey.trim().length > 0 ? envKey.trim() : undefined;
-}
-
-/**
- * In local dev mode (`pnpm dev`), passing `?preview=1` allows inspecting future puzzles.
- * Always disabled in production builds.
- */
-function allowFuturePreview(): boolean {
-  if (!import.meta.env.DEV || typeof window === 'undefined') return false;
-  try {
-    const search = new URLSearchParams(window.location.search);
-    if (search.get('preview') === '1') return true;
-    const hashQueryIndex = window.location.hash.indexOf('?');
-    if (hashQueryIndex >= 0) {
-      const hashSearch = new URLSearchParams(window.location.hash.slice(hashQueryIndex + 1));
-      if (hashSearch.get('preview') === '1') return true;
-    }
-  } catch {
-    // Ignore URL parsing errors
-  }
-  return false;
 }
 
 function assetUrl(relativePath: string): string {
@@ -49,9 +40,9 @@ async function fetchRawManifest(): Promise<PuzzleManifest> {
   return decoded;
 }
 
-function filterManifestForDate(
+function filterManifestForRelease(
   fullManifest: PuzzleManifest,
-  localToday: string,
+  cutoffDate: string,
   includeFuture: boolean,
 ): PuzzleManifest {
   if (includeFuture) {
@@ -62,7 +53,7 @@ function filterManifestForDate(
   const visibleDates: string[] = [];
 
   for (const [date, entry] of Object.entries(fullManifest.days)) {
-    if (date <= localToday) {
+    if (date <= cutoffDate) {
       visibleDays[date] = entry;
       visibleDates.push(date);
     }
@@ -77,22 +68,26 @@ function filterManifestForDate(
   };
 }
 
-export async function fetchManifest(): Promise<PuzzleManifest> {
-  const localToday = getLocalIsoDate();
-  const includeFuture = allowFuturePreview();
+export async function fetchManifest(now: Date = getEffectiveNow()): Promise<PuzzleManifest> {
+  const cutoffDate = getReleaseCutoffDate(now);
+  const includeFuture = isDevPreviewEnabled();
 
   if (
     filteredManifestCache &&
-    filteredManifestCache.forDate === localToday &&
+    filteredManifestCache.cutoffDate === cutoffDate &&
     filteredManifestCache.includeFuture === includeFuture
   ) {
     return filteredManifestCache.manifest;
   }
 
   const fullManifest = await fetchRawManifest();
-  const visibleManifest = filterManifestForDate(fullManifest, localToday, includeFuture);
+  const visibleManifest = filterManifestForRelease(
+    fullManifest,
+    cutoffDate,
+    includeFuture,
+  );
   filteredManifestCache = {
-    forDate: localToday,
+    cutoffDate,
     includeFuture,
     manifest: visibleManifest,
   };
@@ -102,13 +97,15 @@ export async function fetchManifest(): Promise<PuzzleManifest> {
 export async function fetchPuzzle(
   date: string,
   difficulty: Difficulty,
+  now: Date = getEffectiveNow(),
 ): Promise<PuzzleData> {
-  const localToday = getLocalIsoDate();
-  const includeFuture = allowFuturePreview();
+  const includeFuture = isDevPreviewEnabled();
 
-  if (!includeFuture && date > localToday) {
+  if (!includeFuture && !isPuzzleReleased(date, now)) {
     throw new Error(
-      `Rebusul din ${formatRoDateLong(date)} nu a fost publicat încă. Revino în ziua respectivă!`,
+      `Rebusul din ${formatRoDateLong(date)} nu a fost publicat încă. Se deschide ${getRoWeekdayName(
+        date,
+      )}, la ora ${RELEASE_TIME_LABEL}.`,
     );
   }
 
@@ -116,7 +113,7 @@ export async function fetchPuzzle(
   const cached = puzzleCache.get(cacheKey);
   if (cached) return cached;
 
-  const manifest = await fetchManifest();
+  const manifest = await fetchManifest(now);
   const entry = manifest.days[date]?.[difficulty];
   if (!entry) {
     throw new Error(`Rebusul pentru ${date} (${difficulty}) nu a fost găsit.`);
@@ -133,12 +130,4 @@ export async function fetchPuzzle(
   const data = decodePuzzle(raw, date, difficulty, codecKey);
   puzzleCache.set(cacheKey, data);
   return data;
-}
-
-export function resolveTodayDate(manifest: PuzzleManifest): string {
-  const localToday = getLocalIsoDate();
-  if (manifest.days[localToday]) {
-    return localToday;
-  }
-  return manifest.latestDate;
 }

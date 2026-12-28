@@ -128,25 +128,11 @@ a {
   color: var(--accent);
 }
 
-.brand-mark {
-  display: inline-grid;
-  grid-template-columns: repeat(2, 6px);
-  grid-template-rows: repeat(2, 6px);
-  gap: 1.5px;
-  padding: 2px;
-  border: 1.5px solid var(--ink);
-  border-radius: 2px;
-  background: var(--paper-surface);
-}
-
-.brand-mark span {
-  display: block;
-  width: 6px;
-  height: 6px;
-}
-
-.brand-mark span.blk {
-  background: var(--ink);
+.brand-seal {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  color: var(--ink);
 }
 
 .icon-btn {
@@ -464,8 +450,8 @@ a {
 
 .news-figure-stamp {
   position: absolute;
-  top: 12px;
-  right: 12px;
+  top: -10px;
+  right: -10px;
   color: var(--accent);
   opacity: 0.82;
   transform: rotate(-11deg);
@@ -496,6 +482,78 @@ a {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+/* Weekend release schedule snippet above the puzzle buttons */
+.news-schedule-note {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--rule-strong);
+  border-left: 4px solid var(--accent);
+  background: var(--paper-bg);
+  box-shadow: 2px 2px 0 rgba(38, 34, 28, 0.08);
+}
+
+.news-schedule-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-body);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.news-schedule-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.news-schedule-item {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px;
+  padding-top: 5px;
+  border-top: 1px dashed var(--rule);
+  font-family: var(--font-body);
+  font-size: 11.5px;
+}
+
+.news-schedule-item:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+
+.news-schedule-day {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.news-schedule-when {
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.news-schedule-status {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.news-schedule-item.is-open .news-schedule-status {
+  color: var(--ok-ink);
 }
 
 .news-difficulty-stack {
@@ -532,8 +590,33 @@ a {
 }
 
 .news-edition-card:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.news-edition-card.is-locked {
+  opacity: 0.82;
+  background: var(--paper-bg);
+}
+
+.news-edition-card.is-locked .news-edition-emblem {
   opacity: 0.55;
-  cursor: wait;
+}
+
+.news-locked-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 8px;
+  border: 1px dashed var(--ink-muted);
+  background: var(--paper-bg);
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  white-space: nowrap;
 }
 
 .news-edition-emblem {
@@ -663,39 +746,41 @@ a {
   color: var(--accent);
 }
 
-/* Vintage Delivery Coupon Box */
+/* Vintage Quick Links Box */
 .news-coupon-box {
   margin-top: 2px;
-  padding: 11px 13px;
+  padding: 10px 13px;
   border: 1.5px dashed var(--ink-muted);
   background: rgba(234, 226, 209, 0.45);
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
 }
 
-.news-checkbox-row {
+.news-coupon-points {
   display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  font-family: var(--font-news-body);
-  font-size: 13.5px;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed var(--rule);
+  font-family: var(--font-body);
+}
+
+.news-coupon-points-label {
+  font-size: 10px;
+  font-weight: 800;
   line-height: 1.35;
-  color: var(--ink-soft);
-  cursor: pointer;
-  user-select: none;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
 }
 
-.news-checkbox-row input[type='checkbox'] {
-  width: 15px;
-  height: 15px;
-  margin: 2px 0 0;
-  accent-color: var(--ink);
-  cursor: pointer;
+.news-coupon-points-value {
   flex-shrink: 0;
-}
-
-.news-checkbox-row strong {
+  white-space: nowrap;
+  font-family: var(--font-news-title);
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1;
   color: var(--ink);
 }
 
@@ -704,8 +789,6 @@ a {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--rule);
   font-family: var(--font-body);
   font-size: 11.5px;
   color: var(--ink-muted);
@@ -988,6 +1071,9 @@ a {
 }
 
 .puzzle-brand-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   font-family: var(--font-news-title);
   font-weight: 900;
   font-size: clamp(1.35rem, 2.4vw, 1.75rem);
@@ -995,6 +1081,13 @@ a {
   line-height: 1;
   color: var(--ink);
   transition: color 0.12s ease;
+}
+
+.puzzle-brand-seal {
+  width: 27px;
+  height: 27px;
+  flex-shrink: 0;
+  color: var(--ink);
 }
 
 .puzzle-brand-link:hover {
@@ -1025,11 +1118,20 @@ a {
   font-weight: 800;
 }
 
+.score-pill-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
 .puzzle-score-pill {
   display: inline-flex;
   align-items: baseline;
   gap: 3px;
-  padding: 0 4px;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
   font-family: var(--font-news-title);
   font-variant-numeric: lining-nums tabular-nums;
   font-weight: 800;
@@ -1037,6 +1139,23 @@ a {
   line-height: 1;
   color: var(--ink);
   white-space: nowrap;
+  cursor: help;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.puzzle-score-pill:hover,
+.puzzle-score-pill.is-open {
+  background: var(--paper-well);
+  border-color: var(--rule);
+}
+
+.puzzle-score-pill:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.puzzle-score-pill.is-completed .score-val {
+  color: var(--ok-ink);
 }
 
 .puzzle-score-pill .score-max {
@@ -1046,12 +1165,111 @@ a {
   color: var(--ink-muted);
 }
 
+.puzzle-score-pill.has-penalty:not(.is-completed) .score-max {
+  color: var(--accent);
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+
 .puzzle-score-pill .score-unit {
   font-family: var(--font-body);
   font-weight: 700;
   font-size: 10px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.score-popover-bridge {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  padding-top: 7px;
+  z-index: 50;
+}
+
+.score-popover {
+  min-width: 260px;
+  max-width: min(300px, calc(100vw - 16px));
+  background: var(--paper-surface);
+  border: 1.5px solid var(--rule-strong);
+  border-radius: 2px;
+  box-shadow: 4px 4px 0 rgba(38, 34, 28, 0.18);
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--ink);
+  font-family: var(--font-news-body);
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: left;
+}
+
+.score-pop-title {
+  font-family: var(--font-body);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  padding-bottom: 2px;
+}
+
+.score-pop-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.score-pop-row-strong {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.score-pop-label-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.score-pop-sub {
+  font-family: var(--font-body);
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.score-pop-val {
+  font-family: var(--font-news-title);
+  font-variant-numeric: lining-nums tabular-nums;
+  font-weight: 800;
+  font-size: 13px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.score-pop-penalty {
+  color: var(--accent);
+}
+
+.score-pop-ok {
+  color: var(--ok-ink);
+}
+
+.score-pop-divider {
+  height: 1px;
+  margin: 2px 0;
+  background: var(--rule);
+}
+
+.score-pop-note {
+  font-family: var(--font-news-body);
+  font-style: italic;
+  font-size: 12px;
+  line-height: 1.3;
   color: var(--ink-muted);
 }
 
@@ -1295,9 +1513,10 @@ a {
   grid-template-columns: repeat(var(--cols), var(--cell-size));
   grid-template-rows: repeat(var(--rows), var(--cell-size));
   border: 2px solid #2e2a24;
+  outline: 1px solid #2e2a24;
+  outline-offset: 3px;
   background: #35302a;
   gap: 1px;
-  box-shadow: 3px 3px 0 rgba(38, 34, 28, 0.11);
   user-select: none;
   touch-action: manipulation;
 }
@@ -1730,6 +1949,15 @@ a {
   font-weight: 700;
 }
 
+.popover-item.is-locked {
+  cursor: default;
+  opacity: 0.72;
+}
+
+.popover-item.is-locked:hover {
+  background: transparent;
+}
+
 .popover-item.current:focus,
 .popover-item.current:focus-visible {
   background: var(--cell-hl);
@@ -2052,6 +2280,37 @@ a {
   text-align: right;
 }
 
+.clue-body {
+  min-width: 0;
+}
+
+.clue-dev-answer {
+  display: inline-block;
+  margin-left: 3px;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: var(--reveal-bg);
+  border: 1px solid rgba(28, 77, 135, 0.25);
+  color: var(--reveal-ink);
+  font-family: var(--font-body);
+  font-size: 0.78em;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.45;
+  vertical-align: baseline;
+  white-space: nowrap;
+}
+
+.clue-item.filled .clue-dev-answer {
+  opacity: 0.72;
+}
+
+.clue-item.filled:hover .clue-dev-answer,
+.clue-item.filled.is-hovered .clue-dev-answer,
+.clue-item.active.filled .clue-dev-answer {
+  opacity: 1;
+}
+
 /* ---------- Completion Banner / Modal ---------- */
 .completion-banner {
   width: 100%;
@@ -2193,49 +2452,62 @@ a {
   border-color: var(--reveal-ink);
 }
 
-/* ---------- History Calendar Page ---------- */
-.history-container {
-  width: 100%;
-  max-width: 960px;
-  margin: 0 auto;
-  padding: 18px 14px 32px;
+/* ---------- History / Archive Page (Newspaper Inside Page) ---------- */
+.history-shell {
+  padding: 14px 16px 28px;
+}
+
+.history-sheet {
+  max-width: 1040px;
+  padding: 16px 28px 20px;
+  outline-offset: -6px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
 }
 
-.stats-strip {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
+.history-intro {
+  text-align: center;
+  max-width: 680px;
+  margin: 0 auto 4px;
 }
 
-.stat-card {
-  background: var(--paper-surface);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-sm);
-  padding: 10px 12px;
-}
-
-.stat-value {
-  font-family: var(--font-display);
-  font-size: 22px;
+.history-headline {
+  margin: 0;
+  font-family: var(--font-news-title);
+  font-size: clamp(1.55rem, 3.2vw, 2.25rem);
   font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.015em;
   color: var(--ink);
-  line-height: 1.1;
 }
 
-.stat-label {
-  margin-top: 2px;
-  font-size: 11.5px;
-  color: var(--ink-muted);
-  font-weight: 600;
+.history-deck {
+  margin: 8px auto 0;
+  max-width: 600px;
+  font-family: var(--font-news-body);
+  font-style: italic;
+  font-size: 14.5px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+.history-stats {
+  margin-top: 16px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.history-stat-value {
+  font-family: var(--font-news-title);
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.05;
+  color: var(--ink);
 }
 
 .history-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(260px, 0.9fr);
-  gap: 16px;
+  grid-template-columns: minmax(0, 1.3fr) minmax(280px, 0.9fr);
+  gap: 22px;
   align-items: start;
 }
 
@@ -2243,96 +2515,272 @@ a {
 .day-detail-card {
   background: var(--paper-surface);
   border: 1.5px solid var(--rule-strong);
-  border-radius: var(--radius-sm);
-  padding: 14px;
-  box-shadow: var(--shadow-paper);
+  border-radius: 2px;
+  padding: 14px 16px;
+  box-shadow: 2px 2px 0 rgba(38, 34, 28, 0.08);
 }
 
 .calendar-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 12px;
+  gap: 10px;
+  padding-bottom: 9px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.calendar-title-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
 }
 
 .calendar-month {
-  font-family: var(--font-display);
-  font-size: 17px;
+  margin: 0;
+  font-family: var(--font-news-title);
+  font-size: 20px;
   font-weight: 800;
   color: var(--ink);
+  text-align: center;
 }
 
-.calendar-weekdays,
-.calendar-days {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+.calendar-month-note {
+  font-family: var(--font-body);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.weekend-calendar {
+  display: flex;
+  flex-direction: column;
   gap: 4px;
 }
 
-.calendar-weekday {
-  text-align: center;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--ink-muted);
-  padding-bottom: 4px;
+.weekend-calendar-head,
+.weekend-calendar-row {
+  display: grid;
+  grid-template-columns: 82px repeat(3, minmax(0, 1fr));
+  gap: 4px;
 }
 
-.calendar-day {
-  aspect-ratio: 1 / 0.92;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background: transparent;
+.weekend-calendar-head {
+  align-items: stretch;
+}
+
+.weekend-heading {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 1px;
+  padding: 3px 2px 6px;
+  text-align: center;
+}
+
+.weekend-heading-day {
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.weekend-heading-diff {
+  font-family: var(--font-news-title);
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.1;
+}
+
+.weekend-heading-cycle {
+  align-items: flex-start;
+  justify-content: flex-end;
+  font-family: var(--font-body);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  padding-left: 4px;
+}
+
+.weekend-calendar-rows {
+  display: flex;
+  flex-direction: column;
   gap: 4px;
-  cursor: pointer;
-  padding: 4px 2px;
-  transition: background-color 0.1s ease, border-color 0.1s ease;
 }
 
-.calendar-day.empty {
-  pointer-events: none;
+.weekend-calendar-row {
+  align-items: stretch;
+  padding: 2px;
+  border: 1px solid transparent;
+  border-radius: 2px;
 }
 
-.calendar-day.unavailable {
-  color: var(--ink-faint);
-  cursor: default;
-}
-
-.calendar-day.available {
+.weekend-calendar-row.current {
   background: var(--paper-bg);
   border-color: var(--rule);
-  color: var(--ink);
 }
 
-.calendar-day.available:hover {
-  background: var(--paper-well);
-}
-
-.calendar-day.selected {
-  border-color: var(--ink);
+.weekend-calendar-row.selected {
   background: var(--word-hl);
+  border-color: var(--ink);
   box-shadow: inset 0 0 0 1px var(--ink);
 }
 
-.calendar-day-num {
-  font-family: var(--font-display);
+.weekend-row-label {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding: 2px 4px;
+}
+
+.weekend-row-range {
+  font-family: var(--font-body);
+  font-size: 10px;
   font-weight: 800;
-  font-size: 13.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  line-height: 1.25;
+}
+
+.weekend-row-current {
+  align-self: flex-start;
+  padding: 1px 4px;
+  border: 1px solid var(--accent);
+  border-radius: 2px;
+  background: var(--accent-soft);
+  font-family: var(--font-body);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.2;
+  color: var(--accent);
+}
+
+.weekend-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 62px;
+  padding: 5px 4px;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  background: var(--paper-surface);
+  color: var(--ink);
+  cursor: pointer;
+  text-align: center;
+  transition: background-color 0.1s ease, border-color 0.1s ease;
+}
+
+.weekend-cell:disabled {
+  cursor: default;
+}
+
+.weekend-cell.unavailable {
+  background: transparent;
+  border-color: var(--rule);
+  color: var(--ink-faint);
+}
+
+.weekend-cell.locked {
+  border-style: dashed;
+}
+
+.weekend-cell.available:hover:not(:disabled) {
+  background: var(--paper-well);
+  border-color: var(--ink-muted);
+}
+
+.weekend-cell.selected {
+  border-color: var(--ink);
+}
+
+.weekend-cell.today {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.weekend-cell.today .weekend-cell-day {
+  color: var(--accent);
+}
+
+.weekend-cell.done {
+  background: var(--ok-bg);
+  border-color: var(--ok-ink);
+  color: var(--ok-ink);
+}
+
+.weekend-cell.progress {
+  border-color: var(--accent);
+}
+
+.weekend-cell-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.weekend-cell-day {
+  font-family: var(--font-news-title);
+  font-size: 16px;
+  font-weight: 800;
   line-height: 1;
 }
 
-.calendar-pips {
+.weekend-cell-today {
+  font-family: var(--font-body);
+  font-size: 7.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.weekend-cell-diff {
+  font-family: var(--font-body);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.weekend-cell.done .weekend-cell-diff,
+.weekend-cell.done .weekend-cell-state {
+  color: var(--ok-ink);
+}
+
+.weekend-cell-state {
   display: inline-flex;
+  align-items: center;
   gap: 3px;
+  font-family: var(--font-body);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  line-height: 1.1;
+  color: var(--ink-muted);
 }
 
 .cal-pip {
   width: 6px;
   height: 6px;
-  border-radius: 50%;
+  border-radius: 1px;
   border: 1px solid var(--ink-faint);
   background: transparent;
 }
@@ -2354,40 +2802,113 @@ a {
   display: flex;
   flex-wrap: wrap;
   gap: 10px 14px;
-  font-size: 11.5px;
+  font-family: var(--font-body);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   color: var(--ink-muted);
 }
 
-.day-detail-title {
-  margin: 0 0 10px;
-  font-family: var(--font-display);
-  font-size: 17px;
+.day-detail-card.is-today {
+  border-top: 3px solid var(--accent);
+}
+
+.day-detail-kicker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-body);
+  font-size: 10px;
   font-weight: 800;
-  padding-bottom: 8px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 4px;
+}
+
+.day-today-tag {
+  display: inline-block;
+  padding: 1px 5px;
+  border: 1px solid var(--accent);
+  border-radius: 2px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-family: var(--font-body);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  line-height: 1.3;
+}
+
+.day-detail-points {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 7px 10px;
+  border: 1px solid var(--rule);
+  background: var(--paper-bg);
+}
+
+.day-detail-points-label {
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.day-detail-points-value {
+  font-family: var(--font-news-title);
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.day-detail-title {
+  margin: 0 0 12px;
+  padding-bottom: 9px;
   border-bottom: 1px solid var(--rule);
+  font-family: var(--font-news-title);
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+.day-detail-empty {
+  font-family: var(--font-news-body);
+  font-style: italic;
+  font-size: 14px;
+  color: var(--ink-muted);
+  padding: 4px 0;
 }
 
 .day-puzzle-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
 .day-puzzle-link {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-sm);
-  background: var(--paper-bg);
-  transition: background-color 0.12s ease, border-color 0.12s ease;
+  text-decoration: none;
 }
 
-.day-puzzle-link:hover {
-  background: var(--paper-well);
-  border-color: var(--ink-faint);
+.day-puzzle-release {
+  margin-top: 2px;
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--accent);
+}
+
+.news-locked-cta.unavailable {
+  opacity: 0.65;
 }
 
 /* ---------- State / Error View ---------- */
@@ -2468,6 +2989,12 @@ a {
 }
 
 /* Narrow screens: not enough space for both clue columns side by side -> stack one under the other */
+@media (max-width: 860px) {
+  .history-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 620px) {
   .broadsheet-shell {
     padding: 12px 8px 24px;
@@ -2501,12 +3028,8 @@ a {
   }
 
   .puzzle-score-pill {
-    padding: 0 2px;
+    padding: 3px 4px;
     font-size: 13px;
-  }
-
-  .puzzle-score-pill .score-max {
-    display: none;
   }
 
   .news-btn {
@@ -2576,6 +3099,12 @@ a {
     font-size: 18px;
   }
 
+  .news-schedule-item {
+    grid-template-columns: 50px minmax(0, 1fr) auto;
+    font-size: 10.5px;
+    gap: 6px;
+  }
+
   .news-two-columns {
     grid-template-columns: 1fr;
     gap: 12px;
@@ -2624,11 +3153,56 @@ a {
     font-size: 11.5px;
   }
 
-  .stats-strip {
+  .history-sheet {
+    padding: 12px 12px 16px;
+  }
+
+  .history-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .history-stats .news-index-item:nth-child(odd) {
+    border-left: none;
+  }
+
+  .history-stats .news-index-item:nth-child(n + 3) {
+    border-top: 1px solid var(--rule);
+    padding-top: 10px;
   }
 
   .history-grid {
     grid-template-columns: 1fr;
+  }
+
+  .history-headline {
+    font-size: 1.5rem;
+  }
+
+  .weekend-calendar-head,
+  .weekend-calendar-row {
+    grid-template-columns: 58px repeat(3, minmax(0, 1fr));
+    gap: 3px;
+  }
+
+  .weekend-cell {
+    min-height: 58px;
+    padding: 4px 2px;
+  }
+
+  .weekend-cell-day {
+    font-size: 14px;
+  }
+
+  .weekend-cell-diff {
+    font-size: 8px;
+  }
+
+  .weekend-cell-state {
+    font-size: 7px;
+  }
+
+  .weekend-row-range {
+    font-size: 8.5px;
   }
 }

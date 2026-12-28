@@ -128,6 +128,52 @@ export function formatRoDateShort(iso: string): string {
   return `${parsed.day} ${monthName}`;
 }
 
+function addDaysToIso(iso: string, deltaDays: number): string {
+  const parsed = parseIsoDate(iso);
+  if (!parsed) return iso;
+  const date = new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day));
+  date.setUTCDate(date.getUTCDate() + deltaDays);
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(
+    2,
+    '0',
+  )}-${String(date.getUTCDate()).padStart(2, '0')}`;
+}
+
+/** Formats a Friday-anchored weekend as "29 ianuarie – 31 ianuarie 2027". */
+export function formatRoWeekendRange(fridayIso: string): string {
+  const friday = parseIsoDate(fridayIso);
+  if (!friday) return fridayIso;
+  const sunday = parseIsoDate(addDaysToIso(fridayIso, 2));
+  if (!sunday) return fridayIso;
+  const fridayMonth = RO_MONTHS[friday.month - 1] ?? String(friday.month);
+  const sundayMonth = RO_MONTHS[sunday.month - 1] ?? String(sunday.month);
+
+  if (friday.year === sunday.year && friday.month === sunday.month) {
+    return `${friday.day}–${sunday.day} ${fridayMonth} ${friday.year}`;
+  }
+  if (friday.year === sunday.year) {
+    return `${friday.day} ${fridayMonth} – ${sunday.day} ${sundayMonth} ${friday.year}`;
+  }
+  return `${friday.day} ${fridayMonth} ${friday.year} – ${sunday.day} ${sundayMonth} ${sunday.year}`;
+}
+
+/** Compact weekend range for calendar rows, e.g. "29–31 ian". */
+export function formatRoWeekendShort(fridayIso: string): string {
+  const friday = parseIsoDate(fridayIso);
+  if (!friday) return fridayIso;
+  const sunday = parseIsoDate(addDaysToIso(fridayIso, 2));
+  if (!sunday) return fridayIso;
+  const fridayMonth =
+    RO_MONTHS_SHORT[friday.month - 1] ?? String(friday.month);
+  const sundayMonth =
+    RO_MONTHS_SHORT[sunday.month - 1] ?? String(sunday.month);
+
+  if (friday.month === sunday.month && friday.year === sunday.year) {
+    return `${friday.day}–${sunday.day} ${fridayMonth}`;
+  }
+  return `${friday.day} ${fridayMonth} – ${sunday.day} ${sundayMonth}`;
+}
+
 export function formatRoMonthYear(year: number, monthIndex: number): string {
   const name = RO_MONTHS[monthIndex] ?? '';
   return `${name.charAt(0).toUpperCase()}${name.slice(1)} ${year}`;

@@ -1,14 +1,15 @@
 # Rebusache
 
-Daily Romanian newspaper-style crossword puzzles (*cuvinte încrucișate*) served as a static web app.
+Romanian newspaper-style crossword puzzles (*cuvinte încrucișate*) published as a weekend series. Each weekend has three puzzles that unlock one per day at **02:00 local time**: **Easy on Friday**, **Normal on Saturday**, and **Hard on Sunday**.
 
 Instead of running a daily cron workflow, puzzles are pre-generated in large batches locally (grids via the Rust `xwords` solver + Romanian clues via any OpenAI-compatible LLM API), stored in an obfuscated format inside `web/public/puzzles/`, and published to GitHub Pages via a standard GitHub Actions workflow.
 
 ## Project Structure
 
 - `xwords/` — Fast Rust crossword grid generator (`5×5` Easy, `8×8` Normal, `11×11` Hard) with Romanian DEX wordlists.
-- `scripts/generate-puzzles.mjs` — Local zero-dependency Node.js pipeline that generates grids, grounds Romanian definitions via `dexonline.ro`, fills clues via an OpenAI-compatible LLM API, and writes obfuscated puzzle files + manifest.
-- `scripts/dexonline.mjs` — Standalone CLI & library for fetching, ranking, and caching Romanian definitions from `dexonline.ro`.
+- `scripts/build-wordlist.mjs` — Builds the frequency-ranked Romanian wordlist (`xwords/words/ro_freq.txt` + `ro_freq.bincode`) by combining `ro_dex_080.txt` with `rspeer/wordfreq` and `hermitdave/FrequencyWords`.
+- `scripts/generate-puzzles.mjs` — Local zero-dependency Node.js pipeline that generates frequency-ranked grids, gates/grounds Romanian definitions via `dexonline.ro`, fills clues via an OpenAI-compatible LLM API, and writes obfuscated puzzle files + manifest.
+- `scripts/dexonline.mjs` — Standalone CLI & library for fetching, ranking, classifying, and caching Romanian definitions from `dexonline.ro`.
 - `web/` — Static Vite + React + TypeScript frontend (`web/public/puzzles/` holds the generated obfuscated puzzles).
 - `.github/workflows/deploy.yml` — GitHub Actions workflow that builds `web/` and deploys to GitHub Pages on push to `main`.
 
@@ -60,24 +61,25 @@ Any OpenAI-compatible `/chat/completions` provider works by changing `LLM_BASE_U
 
 ### 3. Run the Batch Pipeline
 
-Generate a batch of puzzles (all three difficulties per day: `easy`, `normal`, `hard`):
+Generate weekend puzzles according to the schedule: **Friday `easy`**, **Saturday `normal`**, **Sunday `hard`**. Each puzzle is stored under its release date and hidden by the web app until 02:00 local time on that day.
 
 ```bash
-# Fill missing puzzles, then generate 90 new days after the latest existing date
+# Fill missing weekend puzzles, then scan 90 calendar days after the latest existing date
 node scripts/generate-puzzles.mjs --continue --days 90
 
-# Or generate an explicit date range (raise --concurrency for cloud APIs)
-node scripts/generate-puzzles.mjs --start 2026-12-27 --days 365 --concurrency 4
+# Or scan an explicit calendar range (only Fri/Sat/Sun slots are generated)
+node scripts/generate-puzzles.mjs --start 2027-01-01 --days 365 --concurrency 4
 
 # Preview the plan without calling the LLM or writing files
 node scripts/generate-puzzles.mjs --continue --days 30 --dry-run
 ```
 
 **Resumable by default:**
-- Existing `(date, difficulty)` puzzles are automatically skipped.
-- `--continue` backfills any missing puzzles (failed or interrupted days) and then appends new days after the latest scheduled date.
+- Existing scheduled `(date, difficulty)` puzzles are automatically skipped.
+- `--continue` backfills any missing scheduled puzzle on existing dates and then scans new days after the latest scheduled date.
 - `index.json` is saved atomically after every completed puzzle, so pressing `Ctrl+C` or hitting an API rate limit never loses progress — re-run `--continue` to resume.
 - Pass `--force` to regenerate already-existing puzzles.
+- `--difficulties` can restrict generation to a subset (e.g. `--difficulties easy` only generates Friday puzzles).
 
 ### Useful Pipeline Commands & Options
 
@@ -85,12 +87,16 @@ node scripts/generate-puzzles.mjs --continue --days 30 --dry-run
 # Check date range, total puzzles, and scheduled future days
 node scripts/generate-puzzles.mjs --stats
 
-# Decode and inspect a specific date's puzzles locally (to review clues/grids)
-node scripts/generate-puzzles.mjs --inspect 2026-12-26
-node scripts/generate-puzzles.mjs --inspect 2026-12-26 --difficulties easy
+# Decode and inspect a specific release date's puzzle locally (to review clues/grids)
+node scripts/generate-puzzles.mjs --inspect 2026-12-25
+node scripts/generate-puzzles.mjs --inspect 2026-12-25 --difficulties easy
 
-# Override wordlist (defaults to ro_dex_080 for all tiers; see xwords/words/)
+# Rebuild the frequency-ranked Romanian wordlist (ro_freq.txt + ro_freq.bincode)
+node scripts/build-wordlist.mjs
+
+# Override wordlist or scoring thresholds (defaults to ro_freq: min-score 60/40/40, word-bias 3.5/2.5/1.5, best-of 12/4/2)
 node scripts/generate-puzzles.mjs --continue --days 30 --words-hard ro_dex_060
+node scripts/generate-puzzles.mjs --continue --days 30 --min-score 65 --word-bias 4.0 --best-of 16
 
 # Test the pipeline end-to-end without calling the LLM (writes placeholder clues)
 node scripts/generate-puzzles.mjs --start 2027-01-01 --days 2 --skip-llm
@@ -104,7 +110,7 @@ node scripts/generate-puzzles.mjs --help
 
 ### Grounding Clues with `dexonline.ro`
 
-By default, the pipeline looks up Romanian dictionary definitions via `dexonline.ro` (`https://dexonline.ro/definitie/<word>/json`) so the LLM never hallucinates rare, regional, or short Romanian words. Lookups are throttled politely (`--dex-delay-ms 200`) and cached locally in `.cache/dexonline.json` (gitignored) so each unique word is only fetched once across large batches.
+By default, the pipeline uses the frequency-ranked `ro_freq` wordlist (`min-score` 60/40/40, `word-bias` 3.5/2.5/1.5, `best-of` 12/4/2 across `easy`/`normal`/`hard`) and looks up Romanian dictionary definitions via `dexonline.ro` (`https://dexonline.ro/definitie/<word>/json`). Before calling the LLM, `classifyDexEntry` gates each candidate grid against tier limits for `invalid`, `obscure` (archaic/regional/rare/prefix), `colloquial`, and `specialist` words — rejecting any grid outside the gate and retrying fresh seeds (up to 6/8/16 attempts); a puzzle fails instead of writing a flagged grid when no attempt passes. Grid answers must match the exact DEX headword spelling, including diacritics (a diacritic-folded match such as `CARA` vs `CĂRA` is rejected), and stale cached entries that no longer classify as usable are refreshed. Clue candidates are also rejected for dictionary markup/labels, truncation ellipses, long parenthetical qualifiers, excessive length (>12 words), or verbatim copying from the DEX excerpt, and regenerated in repair rounds. Lookups are throttled politely (`--dex-delay-ms 200`) and cached locally in `.cache/dexonline.json` (gitignored) so each unique word is only fetched once across large batches.
 
 Two grounding modes are supported:
 - `--dex-mode prefetch` *(default)* — Fetches and caches DEX definitions for every word in the puzzle up front and injects clean, deduplicated excerpts (prioritizing `DEX '16`, `DEX '09`, `NODEX`, `DEXI`, `MDN '00`) directly into the prompt. Works with 100% of OpenAI-compatible endpoints in a single LLM request per puzzle.
@@ -128,8 +134,8 @@ Because future puzzles are committed into `web/public/puzzles/` ahead of time, R
 
 1. **Opaque filenames**: Each puzzle is saved at `web/public/puzzles/data/<16-hex-slug>.json` derived from `(key, date, difficulty)` rather than exposing dates or difficulties in filenames.
 2. **Obfuscated payloads & manifest**: Both `web/public/puzzles/index.json` and every puzzle file are stored as `{ "v": 1, "d": "<base64>" }` using a keyed stream cipher with a per-file random IV and integrity checksum. No plaintext grids, answers, clues, or future dates appear in static files.
-3. **Client-side release gating**: `web/src/lib/api.ts` filters the decoded manifest to dates `<= local today` and blocks direct URL navigation to future dates until their release day arrives.
-   - During local development (`pnpm dev`), you can append `?preview=1` to the URL to preview scheduled future puzzles. This preview mode is automatically stripped out in production builds.
+3. **Client-side release gating**: `web/src/lib/api.ts` filters the decoded manifest to release dates whose local **02:00** unlock moment has passed and blocks direct URL navigation to locked puzzles until their release day arrives. The landing page always shows all three difficulty cards with an availability snippet (Friday Easy, Saturday Normal, Sunday Hard), and the history calendar is organized around Friday–Sunday weekend cycles.
+   - During local development (`pnpm dev`), you can append `?preview=1` to preview scheduled future puzzles, `?reveal=1` (or `?reveal`) to display each answer word after its clue, and `?date=YYYY-MM-DD` to simulate local noon on that ISO date (release gates, active weekend cycle, and archive reflect how the app looks on that day). All dev query parameters are automatically stripped out in production builds.
 4. **Optional custom key**: By default a shared built-in key is used so local generation and deployment work out of the box. If you want to customize it, set `PUZZLE_OBF_KEY` in `.env` when generating and set a GitHub repository variable `PUZZLE_OBF_KEY` (passed as `VITE_PUZZLE_KEY` in `.github/workflows/deploy.yml`).
 
 ---
@@ -149,6 +155,18 @@ cd web
 pnpm build
 pnpm preview
 ```
+
+---
+
+## SEO & Metadata
+
+The production domain is **https://rebusache.ro/**.
+
+- `web/index.html` — canonical URL, robots/theme-color tags, Open Graph/Twitter cards, web manifest link, and JSON-LD (`WebSite` + `WebApplication`).
+- `web/src/lib/seo.ts` — per-route document title and description updates for the landing, puzzle, and history views.
+- `web/public/robots.txt`, `web/public/sitemap.xml`, `web/public/site.webmanifest` — crawler, sitemap, and install metadata.
+- `web/public/og-image.jpg` — 1200×630 social preview image.
+- `web/public/CNAME` — GitHub Pages custom domain (`rebusache.ro`).
 
 ---
 

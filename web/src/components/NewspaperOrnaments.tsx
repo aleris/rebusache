@@ -1,6 +1,57 @@
 import React from 'react';
 import type { Difficulty } from '../types/puzzle';
 
+/** 3x3 crossword seal glyph shared by the masthead crest and standalone icon */
+const CrosswordSealGlyph: React.FC = () => (
+  <>
+    <rect
+      x="1"
+      y="1"
+      width="30"
+      height="30"
+      rx="2"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      fill="var(--paper-surface)"
+    />
+    <rect x="4" y="4" width="24" height="24" stroke="currentColor" strokeWidth="0.9" />
+    {/* Grid lines */}
+    <line x1="12" y1="4" x2="12" y2="28" stroke="currentColor" strokeWidth="0.8" />
+    <line x1="20" y1="4" x2="20" y2="28" stroke="currentColor" strokeWidth="0.8" />
+    <line x1="4" y1="12" x2="28" y2="12" stroke="currentColor" strokeWidth="0.8" />
+    <line x1="4" y1="20" x2="28" y2="20" stroke="currentColor" strokeWidth="0.8" />
+    {/* Classic crossword black squares */}
+    <rect x="4" y="4" width="8" height="8" fill="currentColor" />
+    <rect x="20" y="20" width="8" height="8" fill="currentColor" />
+    {/* Tiny R in center cell */}
+    <text
+      x="16"
+      y="18.3"
+      textAnchor="middle"
+      fontSize="7.2"
+      fontWeight="800"
+      fontFamily="var(--font-news-title)"
+      fill="currentColor"
+    >
+      R
+    </text>
+  </>
+);
+
+/** Standalone 3x3 crossword seal icon for page headers */
+export const CrosswordSealIcon: React.FC<{ className?: string }> = ({ className }) => (
+  <svg
+    className={className}
+    viewBox="0 0 32 32"
+    width="32"
+    height="32"
+    fill="none"
+    aria-hidden="true"
+  >
+    <CrosswordSealGlyph />
+  </svg>
+);
+
 /** Ornamental newspaper crest placed above the Rebusache masthead */
 export const MastheadCrest: React.FC<{ className?: string }> = ({ className }) => (
   <svg
@@ -33,37 +84,7 @@ export const MastheadCrest: React.FC<{ className?: string }> = ({ className }) =
 
     {/* Center diamond-framed 3x3 crossword seal */}
     <g transform="translate(74, 2)">
-      <rect
-        x="1"
-        y="1"
-        width="30"
-        height="30"
-        rx="2"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        fill="var(--paper-surface)"
-      />
-      <rect x="4" y="4" width="24" height="24" stroke="currentColor" strokeWidth="0.9" />
-      {/* Grid lines */}
-      <line x1="12" y1="4" x2="12" y2="28" stroke="currentColor" strokeWidth="0.8" />
-      <line x1="20" y1="4" x2="20" y2="28" stroke="currentColor" strokeWidth="0.8" />
-      <line x1="4" y1="12" x2="28" y2="12" stroke="currentColor" strokeWidth="0.8" />
-      <line x1="4" y1="20" x2="28" y2="20" stroke="currentColor" strokeWidth="0.8" />
-      {/* Classic crossword black squares */}
-      <rect x="4" y="4" width="8" height="8" fill="currentColor" />
-      <rect x="20" y="20" width="8" height="8" fill="currentColor" />
-      {/* Tiny R in center cell */}
-      <text
-        x="16"
-        y="18.3"
-        textAnchor="middle"
-        fontSize="7.2"
-        fontWeight="800"
-        fontFamily="var(--font-news-title)"
-        fill="currentColor"
-      >
-        R
-      </text>
+      <CrosswordSealGlyph />
     </g>
   </svg>
 );
@@ -173,7 +194,7 @@ export const DifficultyGridEmblem: React.FC<{
 
 /** Circular rubber-ink vintage stamp for the front page lead */
 export const EditionStamp: React.FC<{ label?: string; className?: string }> = ({
-  label = 'EDIȚIA ZILEI',
+  label = 'EDIȚIA DE WEEKEND',
   className,
 }) => (
   <svg
@@ -214,7 +235,7 @@ export const EditionStamp: React.FC<{ label?: string; className?: string }> = ({
       fontFamily="var(--font-news-title)"
       fill="currentColor"
     >
-      RO · 3×
+      RO
     </text>
     <text
       x="44"

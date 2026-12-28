@@ -2,6 +2,8 @@
 Collision-free, memory-bounded caches for partial word lookups.
 */
 
+use std::cmp::Reverse;
+
 use rustc_hash::FxHashMap;
 
 use crate::trie::Trie;
@@ -11,7 +13,7 @@ const DEFAULT_MAX_VIABLE_CACHE_ENTRIES: usize = 300_000;
 
 #[derive(Clone)]
 pub struct CachedWords {
-    words_cache: FxHashMap<Vec<char>, Vec<String>>,
+    words_cache: FxHashMap<Vec<char>, Vec<(String, u16)>>,
     max_entries: usize,
 }
 
@@ -33,13 +35,13 @@ impl CachedWords {
         self.words_cache.clear();
     }
 
-    pub fn words(&mut self, pattern: &[char], trie: &Trie) -> &[String] {
+    pub fn words_scored(&mut self, pattern: &[char], trie: &Trie) -> &[(String, u16)] {
         if !self.words_cache.contains_key(pattern) {
             if self.words_cache.len() >= self.max_entries {
                 self.words_cache.clear();
             }
-            let mut found = trie.words(pattern);
-            found.sort_unstable();
+            let mut found = trie.words_scored(pattern);
+            found.sort_unstable_by(|a, b| Reverse(a.1).cmp(&Reverse(b.1)).then_with(|| a.0.cmp(&b.0)));
             self.words_cache.insert(pattern.to_vec(), found);
         }
         self.words_cache

@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use xwords::across::AcrossFileFormat;
 use xwords::crossword::Crossword;
-use xwords::fill::filler::{Filler, FillerConfig};
+use xwords::fill::filler::{score_crossword, Filler, FillerConfig, GridQuality};
 use xwords::json::JsonPuzzle;
 use xwords::template::{
     analyze_template, generate_template, parse_dimensions, Symmetry, TemplateConfig,
@@ -90,6 +90,18 @@ struct Cli {
     /// Deterministic RNG seed (implies `--random`).
     #[arg(short = 's', long = "seed")]
     seed: Option<u64>,
+
+    /// Minimum word frequency score (1..=100; ignored for unweighted wordlists).
+    #[arg(long = "min-score", default_value_t = 0)]
+    min_score: u16,
+
+    /// Frequency bias exponent for weighted candidate shuffling (0.0 = uniform).
+    #[arg(long = "word-bias", default_value_t = 0.0)]
+    word_bias: f64,
+
+    /// Generate up to N valid fills and return the highest-scoring one.
+    #[arg(long = "best-of", default_value_t = 1)]
+    best_of: usize,
 
     /// Total maximum wall-clock time in seconds.
     #[arg(short = 'm', long = "max-time", default_value_t = 60)]
@@ -241,18 +253,46 @@ fn main() -> Result<(), String> {
     }
 
     let trie_start = Instant::now();
-    let trie = Trie::load_with_options(&cli.words, cli.words_dir.as_deref(), cli.fold_diacritics)
+    let mut trie = Trie::load_with_options(&cli.words, cli.words_dir.as_deref(), cli.fold_diacritics)
         .map_err(|e| format!("Failed to load wordlist '{}': {}", cli.words, e))?;
 
     if cli.log {
         eprintln!(
-            "[INFO] Loaded wordlist '{}' ({} words, fold_diacritics={}) in {} ms",
+            "[INFO] Loaded wordlist '{}' ({} words, has_scores={}, fold_diacritics={}) in {} ms",
             cli.words,
             trie.word_count(),
+            trie.has_scores(),
             cli.fold_diacritics,
             trie_start.elapsed().as_millis()
         );
     }
+
+    if cli.min_score > 0 {
+        if trie.has_scores() {
+            let before = trie.word_count();
+            trie = trie.filter_min_score(cli.min_score);
+            let after = trie.word_count();
+            if cli.log {
+                eprintln!(
+                    "[INFO] Filtered wordlist by min_score>={}: {} -> {} words",
+                    cli.min_score, before, after
+                );
+            }
+            if after == 0 {
+                return Err(format!(
+                    "Wordlist '{}' has no words with score >= {}",
+                    cli.words, cli.min_score
+                ));
+            }
+        } else if cli.log {
+            eprintln!(
+                "[WARN] Wordlist '{}' is unweighted; ignoring --min-score {}",
+                cli.words, cli.min_score
+            );
+        }
+    }
+
+    let best_of = cli.best_of.max(1);
 
     let (filled_crossword, seed_used, default_title) = if let Some(ref raw_dims) = cli.generate {
         let template_cfg = build_template_config(&cli, raw_dims)?;
@@ -264,31 +304,32 @@ fn main() -> Result<(), String> {
             cli.max_time
         };
 
-        let mut template_attempt: u64 = 0;
-        let solved = loop {
+        let mut attempt_counter: u64 = 0;
+        let mut solutions_found: usize = 0;
+        let mut best: Option<(Crossword, GridQuality)> = None;
+
+        while solutions_found < best_of {
             let now = Instant::now();
             if now >= total_deadline {
-                return Err(format!(
-                    "Failed to generate and fill {}x{} crossword within {}s ({} templates tried)",
-                    template_cfg.width, template_cfg.height, cli.max_time, template_attempt
-                ));
+                break;
             }
             let remaining_secs = total_deadline.saturating_duration_since(now).as_secs().max(1);
             let budget_secs = remaining_secs.min(per_template_secs.max(1));
 
-            let template_seed = if template_attempt == 0 {
+            let template_seed = if attempt_counter == 0 {
                 root_seed
             } else {
-                derive_sub_seed(root_seed, template_attempt)
+                derive_sub_seed(root_seed, attempt_counter)
             };
-            let fill_seed = derive_sub_seed(root_seed ^ 0xA5A5_5A5A_1234_5678, template_attempt);
+            let fill_seed = derive_sub_seed(root_seed ^ 0xA5A5_5A5A_1234_5678, attempt_counter);
+            attempt_counter += 1;
 
             let template = generate_template(&template_cfg, template_seed)?;
             if cli.log {
                 let stats = analyze_template(&template);
                 eprintln!(
                     "[INFO] Template #{} ({}x{}, seed={}, blocks={}, letters={}, words={}, len={}..={}, open_sq={})",
-                    template_attempt + 1,
+                    attempt_counter,
                     stats.width,
                     stats.height,
                     template_seed,
@@ -304,25 +345,62 @@ fn main() -> Result<(), String> {
             let config = FillerConfig {
                 random: true,
                 seed: Some(fill_seed),
+                word_bias: cli.word_bias,
                 max_time_seconds: budget_secs,
                 attempt_time_seconds: budget_secs,
                 log: cli.log,
             };
 
             match Filler::new(&trie, config).fill_with_stats(&template) {
-                Ok(outcome) => break outcome.crossword,
+                Ok(outcome) => {
+                    solutions_found += 1;
+                    let quality = score_crossword(&outcome.crossword, &trie);
+                    if cli.log {
+                        eprintln!(
+                            "[INFO] Candidate {}/{} quality: composite={:.1} (min={}, p20={}, avg={:.1})",
+                            solutions_found,
+                            best_of,
+                            quality.composite,
+                            quality.min_score,
+                            quality.p20_score,
+                            quality.avg_score
+                        );
+                    }
+                    let is_better = best
+                        .as_ref()
+                        .is_none_or(|(_, bq)| quality.composite > bq.composite);
+                    if is_better {
+                        best = Some((outcome.crossword, quality));
+                    }
+                }
                 Err(err) => {
                     if cli.log {
                         eprintln!(
                             "[INFO] Template #{} did not fill ({}); trying a fresh template...",
-                            template_attempt + 1,
+                            attempt_counter,
                             err
                         );
                     }
-                    template_attempt += 1;
                 }
             }
+        }
+
+        let Some((solved, best_quality)) = best else {
+            return Err(format!(
+                "Failed to generate and fill {}x{} crossword within {}s ({} attempts tried)",
+                template_cfg.width, template_cfg.height, cli.max_time, attempt_counter
+            ));
         };
+        if cli.log && best_of > 1 {
+            eprintln!(
+                "[INFO] Selected best of {} solution(s): composite={:.1} (min={}, p20={}, avg={:.1})",
+                solutions_found,
+                best_quality.composite,
+                best_quality.min_score,
+                best_quality.p20_score,
+                best_quality.avg_score
+            );
+        }
 
         let title = format!("Crossword {}x{}", template_cfg.width, template_cfg.height);
         (solved, Some(root_seed), title)
@@ -333,21 +411,101 @@ fn main() -> Result<(), String> {
             .ok_or_else(|| "Missing --input file".to_string())?;
         let input = Crossword::parse_from_file(input_path)?;
 
-        let config = FillerConfig {
-            random: cli.random || cli.seed.is_some(),
-            seed: cli.seed,
-            max_time_seconds: cli.max_time,
-            attempt_time_seconds: cli.attempt_time,
-            log: cli.log,
+        let use_random = cli.random || cli.seed.is_some() || best_of > 1;
+        let root_seed = if use_random {
+            Some(cli.seed.unwrap_or_else(rand::random))
+        } else {
+            None
+        };
+        let total_deadline = Instant::now() + Duration::from_secs(cli.max_time);
+        let per_attempt_secs = if cli.attempt_time > 0 {
+            cli.attempt_time
+        } else {
+            cli.max_time
         };
 
-        let outcome = Filler::new(&trie, config)
-            .fill_with_stats(&input)
-            .map_err(|s| format!("Failed to fill crossword: {}", s))?;
+        let mut attempt_counter: u64 = 0;
+        let mut solutions_found: usize = 0;
+        let mut best: Option<(Crossword, GridQuality)> = None;
+        let mut last_err = String::new();
+
+        while solutions_found < best_of {
+            let now = Instant::now();
+            if now >= total_deadline {
+                break;
+            }
+            let remaining_secs = total_deadline.saturating_duration_since(now).as_secs().max(1);
+            let budget_secs = remaining_secs.min(per_attempt_secs.max(1));
+
+            let attempt_seed = root_seed.map(|base| {
+                if attempt_counter == 0 {
+                    base
+                } else {
+                    derive_sub_seed(base, attempt_counter)
+                }
+            });
+            attempt_counter += 1;
+
+            let config = FillerConfig {
+                random: use_random,
+                seed: attempt_seed,
+                word_bias: cli.word_bias,
+                max_time_seconds: budget_secs,
+                attempt_time_seconds: budget_secs,
+                log: cli.log,
+            };
+
+            match Filler::new(&trie, config).fill_with_stats(&input) {
+                Ok(outcome) => {
+                    solutions_found += 1;
+                    let quality = score_crossword(&outcome.crossword, &trie);
+                    if cli.log {
+                        eprintln!(
+                            "[INFO] Candidate {}/{} quality: composite={:.1} (min={}, p20={}, avg={:.1})",
+                            solutions_found,
+                            best_of,
+                            quality.composite,
+                            quality.min_score,
+                            quality.p20_score,
+                            quality.avg_score
+                        );
+                    }
+                    let is_better = best
+                        .as_ref()
+                        .is_none_or(|(_, bq)| quality.composite > bq.composite);
+                    if is_better {
+                        best = Some((outcome.crossword, quality));
+                    }
+                    if !use_random {
+                        break;
+                    }
+                }
+                Err(err) => {
+                    last_err = err;
+                    if !use_random {
+                        break;
+                    }
+                }
+            }
+        }
+
+        let Some((solved, best_quality)) = best else {
+            return Err(format!("Failed to fill crossword: {}", last_err));
+        };
+        if cli.log && best_of > 1 {
+            eprintln!(
+                "[INFO] Selected best of {} solution(s): composite={:.1} (min={}, p20={}, avg={:.1})",
+                solutions_found,
+                best_quality.composite,
+                best_quality.min_score,
+                best_quality.p20_score,
+                best_quality.avg_score
+            );
+        }
 
         (
-            outcome.crossword,
-            outcome.stats.seed_used,
+            solved,
+            root_seed,
             default_title_from_path(input_path),
         )
     };
