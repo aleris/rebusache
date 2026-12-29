@@ -42,6 +42,31 @@ import { PuzzleEditionCard } from '../components/PuzzleEditionCard';
 const MIN_VIEW_YEAR = 2026;
 const MIN_VIEW_MONTH = 11; // December (0-based)
 
+interface WeekendDayEntry {
+  iso: string;
+  day: number;
+  difficulty: Difficulty;
+  released: boolean;
+  available: boolean;
+  isDone: boolean;
+  inProgress: boolean;
+  isToday: boolean;
+  stateLabel: string;
+}
+
+type CalendarGridItem =
+  | { kind: 'empty'; key: string; row: number; col: number }
+  | { kind: 'inert'; key: string; row: number; col: number; day: number }
+  | {
+      kind: 'weekend';
+      key: string;
+      cycleFriday: string;
+      row: number;
+      colStart: number;
+      colEnd: number;
+      days: WeekendDayEntry[];
+    };
+
 function toIsoDate(year: number, monthIndex: number, day: number): string {
   return `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(
     day,
@@ -170,28 +195,81 @@ export const HistoryPage: React.FC = () => {
     [selectedFriday],
   );
 
-  // Visible cells of the selected weekend form one contiguous range (Fri-Sun
-  // never wraps in a Monday-first week row). Used to draw a single frame.
-  const selectedFrame = useMemo(() => {
-    if (!selectedFriday) return null;
-    let first = -1;
-    let last = -1;
+  // Contiguous Fri-Sun playing cells in a Monday-first week row are grouped
+  // into a single weekend item so selection, hover, and focus apply to the
+  // whole weekend while unselected days render as individual cells.
+  const calendarGridItems = useMemo<CalendarGridItem[]>(() => {
+    const items: CalendarGridItem[] = [];
     calendarCells.forEach((cell, idx) => {
-      if (!cell.iso || cell.iso < EDITION_SERIES_START_FRIDAY) return;
-      if (!getScheduledDifficulty(cell.iso)) return;
-      if (getCycleAnchorFriday(cell.iso) !== selectedFriday) return;
-      if (first === -1) first = idx;
-      last = idx;
+      const row = Math.floor(idx / 7) + 1;
+      const col = (idx % 7) + 1;
+
+      if (!cell.iso || cell.day === null) {
+        items.push({ kind: 'empty', key: `e-${idx}`, row, col });
+        return;
+      }
+
+      const difficulty = getScheduledDifficulty(cell.iso);
+      const slot = difficulty ? getSlotState(cell.iso, difficulty) : null;
+      const isPreSeriesDay =
+        cell.iso < EDITION_SERIES_START_FRIDAY && !slot?.available;
+      if (!difficulty || !slot || isPreSeriesDay) {
+        items.push({
+          kind: 'inert',
+          key: cell.iso,
+          row,
+          col,
+          day: cell.day,
+        });
+        return;
+      }
+
+      const cycleFriday = getCycleAnchorFriday(cell.iso);
+      const stateLabel = !slot.released
+        ? 'Nepublicat'
+        : slot.available && slot.isDone
+          ? 'Rezolvat'
+          : slot.available && slot.inProgress
+            ? 'În lucru'
+            : slot.available
+              ? 'Neînceput'
+              : 'Indisponibil';
+      const entry: WeekendDayEntry = {
+        iso: cell.iso,
+        day: cell.day,
+        difficulty,
+        released: slot.released,
+        available: slot.available,
+        isDone: slot.isDone,
+        inProgress: slot.inProgress,
+        isToday: cell.iso === todayIso,
+        stateLabel,
+      };
+
+      const prev = items[items.length - 1];
+      if (
+        prev &&
+        prev.kind === 'weekend' &&
+        prev.row === row &&
+        prev.cycleFriday === cycleFriday
+      ) {
+        prev.days.push(entry);
+        prev.colEnd = col + 1;
+      } else {
+        items.push({
+          kind: 'weekend',
+          key: `w-${cycleFriday}-${row}`,
+          cycleFriday,
+          row,
+          colStart: col,
+          colEnd: col + 1,
+          days: [entry],
+        });
+      }
     });
-    if (first === -1) return null;
-    const row = Math.floor(first / 7);
-    if (row !== Math.floor(last / 7)) return null;
-    return {
-      row: row + 1,
-      colStart: (first % 7) + 1,
-      colEnd: ((last % 7) + 1) + 1,
-    };
-  }, [calendarCells, selectedFriday]);
+    return items;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [calendarCells, manifest, previewMode, now, savedMap, todayIso]);
 
   const selectedPoints = useMemo(() => {
     if (!selectedDates) return { earned: 0, max: 0 };
@@ -358,126 +436,121 @@ export const HistoryPage: React.FC = () => {
                 </div>
 
                 <div className="calendar-days">
-                  {selectedFrame && (
-                    <>
-                      <div
-                        className="calendar-selection-tint"
-                        aria-hidden="true"
-                        style={{
-                          gridRow: selectedFrame.row,
-                          gridColumn: `${selectedFrame.colStart} / ${selectedFrame.colEnd}`,
-                        }}
-                      />
-                      <div
-                        className="calendar-selection-frame"
-                        aria-hidden="true"
-                        style={{
-                          gridRow: selectedFrame.row,
-                          gridColumn: `${selectedFrame.colStart} / ${selectedFrame.colEnd}`,
-                        }}
-                      />
-                    </>
-                  )}
-                  {calendarCells.map((cell, idx) => {
-                    const gridStyle = {
-                      gridRow: Math.floor(idx / 7) + 1,
-                      gridColumn: (idx % 7) + 1,
-                    };
-                    if (!cell.iso || cell.day === null) {
+                  {calendarGridItems.map((item) => {
+                    if (item.kind === 'empty') {
                       return (
                         <div
-                          key={`e-${idx}`}
+                          key={item.key}
                           className="calendar-day empty"
-                          style={gridStyle}
+                          style={{ gridRow: item.row, gridColumn: item.col }}
                         />
                       );
                     }
 
-                    const difficulty = getScheduledDifficulty(cell.iso);
-                    const slot = difficulty
-                      ? getSlotState(cell.iso, difficulty)
-                      : null;
-                    const isPreSeriesDay =
-                      cell.iso < EDITION_SERIES_START_FRIDAY &&
-                      !slot?.available;
-                    if (!difficulty || !slot || isPreSeriesDay) {
+                    if (item.kind === 'inert') {
                       return (
                         <div
-                          key={cell.iso}
+                          key={item.key}
                           className="calendar-day inert"
                           aria-hidden="true"
-                          style={gridStyle}
+                          style={{ gridRow: item.row, gridColumn: item.col }}
                         >
-                          <span className="calendar-day-num">{cell.day}</span>
+                          <span className="calendar-day-num">{item.day}</span>
                         </div>
                       );
                     }
 
-                    const cellCycleFriday = getCycleAnchorFriday(cell.iso);
-                    const selectable = isCycleSelectable(cellCycleFriday);
-                    const isSelected = cellCycleFriday === selectedFriday;
-                    const isToday = cell.iso === todayIso;
-                    const stateLabel = !slot.released
-                      ? 'Nepublicat'
-                      : slot.available && slot.isDone
-                        ? 'Rezolvat'
-                        : slot.available && slot.inProgress
-                          ? 'În lucru'
-                          : slot.available
-                            ? 'Neînceput'
-                            : 'Indisponibil';
-                    const cellClasses = [
-                      'calendar-day',
-                      'playing',
-                      slot.available ? 'available' : 'unavailable',
-                      !slot.released ? 'locked' : '',
-                      slot.available && slot.isDone ? 'done' : '',
-                      slot.available && slot.inProgress ? 'progress' : '',
-                      isSelected ? 'selected' : '',
-                      isToday ? 'today' : '',
+                    const selectable = isCycleSelectable(item.cycleFriday);
+                    const isSelected = item.cycleFriday === selectedFriday;
+                    const weekendClasses = [
+                      'calendar-weekend',
+                      selectable ? 'is-selectable' : 'is-disabled',
+                      isSelected ? 'is-selected' : '',
                     ]
                       .filter(Boolean)
                       .join(' ');
+                    const weekendStyle = {
+                      gridRow: item.row,
+                      gridColumn: `${item.colStart} / ${item.colEnd}`,
+                      gridTemplateColumns: `repeat(${item.days.length}, minmax(0, 1fr))`,
+                    };
 
-                    return (
-                      <div
-                        key={cell.iso}
-                        className="calendar-day-cell"
-                        style={gridStyle}
-                      >
-                        <button
-                          type="button"
-                          disabled={!selectable}
-                          className={cellClasses}
-                          aria-pressed={isSelected}
-                          aria-label={`${formatRoDateLong(cell.iso)}, ${
-                            DIFFICULTY_CONFIG[difficulty].label
-                          }: ${stateLabel}`}
-                          onClick={() => setSelectedFriday(cellCycleFriday)}
-                        >
-                          {isToday && (
+                    const dayElements = item.days.map((entry) => {
+                      const cellClasses = [
+                        'calendar-day',
+                        'playing',
+                        entry.available ? 'available' : 'unavailable',
+                        !entry.released ? 'locked' : '',
+                        entry.available && entry.isDone ? 'done' : '',
+                        entry.available && entry.inProgress ? 'progress' : '',
+                        entry.isToday ? 'today' : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ');
+
+                      return (
+                        <span key={entry.iso} className={cellClasses}>
+                          {entry.isToday && (
                             <span className="calendar-today-tag">Azi</span>
                           )}
-                          <span className="calendar-day-num">{cell.day}</span>
+                          <span className="calendar-day-num">{entry.day}</span>
                           <span className="calendar-day-diff">
-                            {DIFFICULTY_CONFIG[difficulty].shortLabel}
+                            {DIFFICULTY_CONFIG[entry.difficulty].shortLabel}
                           </span>
                           <span className="calendar-day-state">
-                            {!slot.released && <Lock size={9} />}
-                            {stateLabel}
+                            {!entry.released && <Lock size={9} />}
+                            {entry.stateLabel}
                           </span>
-                          {!slot.released && (
+                          {!entry.released && (
                             <span className="calendar-tooltip" role="tooltip">
                               <span className="calendar-tooltip-title">
                                 Nepublicat
                               </span>
                               <span className="calendar-tooltip-text">
-                                {getReleaseTooltipText(cell.iso, now)}
+                                {getReleaseTooltipText(entry.iso, now)}
                               </span>
                             </span>
                           )}
-                        </button>
-                      </div>
+                        </span>
+                      );
+                    });
+
+                    if (!selectable) {
+                      return (
+                        <div
+                          key={item.key}
+                          className={weekendClasses}
+                          style={weekendStyle}
+                          aria-disabled="true"
+                        >
+                          {dayElements}
+                        </div>
+                      );
+                    }
+
+                    const weekendAriaLabel = `Săptămâna ${formatRoWeekendRange(
+                      item.cycleFriday,
+                    )}: ${item.days
+                      .map(
+                        (entry) =>
+                          `${formatRoDateLong(entry.iso)}, ${
+                            DIFFICULTY_CONFIG[entry.difficulty].label
+                          } — ${entry.stateLabel}`,
+                      )
+                      .join('; ')}`;
+
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        className={weekendClasses}
+                        style={weekendStyle}
+                        aria-pressed={isSelected}
+                        aria-label={weekendAriaLabel}
+                        onClick={() => setSelectedFriday(item.cycleFriday)}
+                      >
+                        {dayElements}
+                      </button>
                     );
                   })}
                 </div>
