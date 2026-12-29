@@ -11,6 +11,7 @@ import { fetchManifest } from '../lib/api';
 import { isDevPreviewEnabled } from '../lib/devParams';
 import { computeMaxScore, DIFFICULTIES, DIFFICULTY_CONFIG } from '../lib/scoring';
 import {
+  formatRoDateCompact,
   formatRoDateLong,
   formatRoMonthYear,
   formatRoWeekendRange,
@@ -284,6 +285,43 @@ export const HistoryPage: React.FC = () => {
                 </span>
                 <span className="news-index-label">
                   Săptămâni unde ai careuri finalizate
+                </span>
+              </div>
+              <div className="news-index-item">
+                <span className="history-stat-value history-stat-date">
+                  {summary.firstSolvedDate
+                    ? formatRoDateCompact(summary.firstSolvedDate)
+                    : '—'}
+                </span>
+                <span className="news-index-label">Prima rezolvare</span>
+              </div>
+              <div className="news-index-item">
+                <span className="history-stat-value">
+                  {summary.longestStreak}
+                </span>
+                <span className="news-index-label">
+                  Serie maximă (săptămâni)
+                </span>
+              </div>
+              <div className="news-index-item">
+                <span className="history-stat-value">
+                  {summary.perfectWeekends}
+                </span>
+                <span className="news-index-label">
+                  Săptămâni cu toate nivelurile
+                </span>
+              </div>
+              <div className="news-index-item">
+                <span
+                  className="history-stat-value history-stat-breakdown"
+                  title="Careuri rezolvate: ușor · mediu · greu"
+                >
+                  {summary.completedByDifficulty.easy} ·{' '}
+                  {summary.completedByDifficulty.medium} ·{' '}
+                  {summary.completedByDifficulty.hard}
+                </span>
+                <span className="news-index-label">
+                  Ușor · Mediu · Greu
                 </span>
               </div>
             </section>

@@ -1,6 +1,7 @@
 import type { Difficulty, SavedPuzzleState } from '../types/puzzle';
-import { computeMaxScore } from './scoring';
-import { getCycleAnchorFriday } from './schedule';
+import { computeMaxScore, DIFFICULTIES } from './scoring';
+import { getCycleAnchorFriday, getPreviousCycleFriday } from './schedule';
+import { getLocalIsoDate } from './romanian';
 
 const PUZZLE_PREFIX = 'rebusache:puzzle:';
 
@@ -80,32 +81,93 @@ export function getAllSavedPuzzles(): Record<string, SavedPuzzleState> {
   return results;
 }
 
-export function computeHistorySummary(savedMap: Record<string, SavedPuzzleState>): {
+export interface HistorySummary {
   completedCount: number;
   inProgressCount: number;
   totalPoints: number;
   activeWeekends: number;
-} {
+  completedByDifficulty: Record<Difficulty, number>;
+  perfectWeekends: number;
+  longestStreak: number;
+  firstSolvedDate: string | null;
+}
+
+function getCompletedTimestamp(state: SavedPuzzleState): number | null {
+  for (const candidate of [state.completedAt, state.updatedAt]) {
+    if (!candidate) continue;
+    const timestamp = Date.parse(candidate);
+    if (!Number.isNaN(timestamp)) return timestamp;
+  }
+  return null;
+}
+
+export function computeHistorySummary(
+  savedMap: Record<string, SavedPuzzleState>,
+): HistorySummary {
   let completedCount = 0;
   let inProgressCount = 0;
   let totalPoints = 0;
-  const completedWeekends = new Set<string>();
+  let firstSolvedTimestamp = Infinity;
+  let firstSolvedDate: string | null = null;
+  const completedByDifficulty: Record<Difficulty, number> = {
+    easy: 0,
+    medium: 0,
+    hard: 0,
+  };
+  const completedByCycle = new Map<string, Set<Difficulty>>();
 
   for (const state of Object.values(savedMap)) {
     const hasProgress = Object.values(state.cells).some((c) => Boolean(c.value));
     if (state.status === 'completed') {
       completedCount++;
       totalPoints += state.score;
-      completedWeekends.add(getCycleAnchorFriday(state.date));
+      completedByDifficulty[state.difficulty]++;
+
+      const cycleFriday = getCycleAnchorFriday(state.date);
+      let cycleDifficulties = completedByCycle.get(cycleFriday);
+      if (!cycleDifficulties) {
+        cycleDifficulties = new Set<Difficulty>();
+        completedByCycle.set(cycleFriday, cycleDifficulties);
+      }
+      cycleDifficulties.add(state.difficulty);
+
+      const completedTimestamp = getCompletedTimestamp(state);
+      if (completedTimestamp !== null && completedTimestamp < firstSolvedTimestamp) {
+        firstSolvedTimestamp = completedTimestamp;
+        firstSolvedDate = getLocalIsoDate(new Date(completedTimestamp));
+      }
     } else if (hasProgress) {
       inProgressCount++;
     }
   }
 
+  const sortedCycles = [...completedByCycle.keys()].sort();
+  let longestStreak = 0;
+  let currentStreak = 0;
+  let previousCycle: string | null = null;
+
+  for (const cycleFriday of sortedCycles) {
+    if (previousCycle && getPreviousCycleFriday(cycleFriday) === previousCycle) {
+      currentStreak++;
+    } else {
+      currentStreak = 1;
+    }
+    longestStreak = Math.max(longestStreak, currentStreak);
+    previousCycle = cycleFriday;
+  }
+
+  const perfectWeekends = [...completedByCycle.values()].filter(
+    (difficulties) => difficulties.size === DIFFICULTIES.length,
+  ).length;
+
   return {
     completedCount,
     inProgressCount,
     totalPoints,
-    activeWeekends: completedWeekends.size,
+    activeWeekends: completedByCycle.size,
+    completedByDifficulty,
+    perfectWeekends,
+    longestStreak,
+    firstSolvedDate,
   };
 }
