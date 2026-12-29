@@ -6,7 +6,6 @@ import {
   getReleaseCutoffDate,
   getRoWeekdayName,
   isPuzzleReleased,
-  RELEASE_TIME_LABEL,
 } from './schedule';
 
 let rawManifestCache: PuzzleManifest | null = null;
@@ -105,7 +104,7 @@ export async function fetchPuzzle(
     throw new Error(
       `Rebusul din ${formatRoDateLong(date)} nu a fost publicat încă. Se deschide ${getRoWeekdayName(
         date,
-      )}, la ora ${RELEASE_TIME_LABEL}.`,
+      )}.`,
     );
   }
 

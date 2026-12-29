@@ -3,7 +3,6 @@ import { getEffectiveNow } from './devParams';
 import { getLocalIsoDate, parseIsoDate } from './romanian';
 
 const RELEASE_HOUR = 2;
-export const RELEASE_TIME_LABEL = '02:00';
 
 const WEEKDAY_TO_DIFFICULTY: Record<number, Difficulty> = {
   5: 'easy',
@@ -72,6 +71,11 @@ export function getWeekendReleaseDates(
   };
 }
 
+/** Friday anchor of the weekend cycle immediately before `cycleFridayIso`. */
+export function getPreviousCycleFriday(cycleFridayIso: string): string {
+  return addIsoDays(cycleFridayIso, -7);
+}
+
 /**
  * Friday anchor of the weekend cycle for a date.
  * Friday -> same day, Saturday/Sunday -> preceding Friday, Monday-Thursday -> most recent Friday.
@@ -107,6 +111,45 @@ export function isPuzzleReleased(
   return Boolean(releaseAt && now.getTime() >= releaseAt.getTime());
 }
 
+/** True when the puzzle's weekend cycle still has at least one unreleased puzzle. */
+export function hasUnreleasedPuzzleInCycle(
+  dateIso: string,
+  now: Date = getEffectiveNow(),
+): boolean {
+  const cycleDates = getWeekendReleaseDates(getCycleAnchorFriday(dateIso));
+  return Object.values(cycleDates).some((d) => !isPuzzleReleased(d, now));
+}
+
+function formatRoDaysUnit(days: number): string {
+  const mod100 = days % 100;
+  return mod100 >= 1 && mod100 <= 19 ? 'zile' : 'de zile';
+}
+
+/** Compact relative countdown for puzzle cards ("Astăzi", "Mâine", "Poimâine", "În 4 zile"). */
+export function getCompactReleaseCountdown(
+  dateIso: string,
+  now: Date = getEffectiveNow(),
+): string | null {
+  if (isPuzzleReleased(dateIso, now)) return null;
+  const today = parseIsoDate(getLocalIsoDate(now));
+  const target = parseIsoDate(dateIso);
+  if (!today || !target) {
+    const weekday = getRoWeekdayName(dateIso);
+    return weekday
+      ? `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)}`
+      : 'Blocat';
+  }
+  const days = Math.round(
+    (Date.UTC(target.year, target.month - 1, target.day) -
+      Date.UTC(today.year, today.month - 1, today.day)) /
+      86_400_000,
+  );
+  if (days <= 0) return 'Astăzi';
+  if (days === 1) return 'Mâine';
+  if (days === 2) return 'Poimâine';
+  return `În ${days} ${formatRoDaysUnit(days)}`;
+}
+
 /** Status line for a puzzle button: "Deschis" or the relative wait ("mâine", "poimâine", ...). */
 export function getRelativeReleaseStatus(
   dateIso: string,
@@ -121,10 +164,10 @@ export function getRelativeReleaseStatus(
       Date.UTC(today.year, today.month - 1, today.day)) /
       86_400_000,
   );
-  if (days <= 0) return `Se deschide astăzi la ${RELEASE_TIME_LABEL}`;
+  if (days <= 0) return 'Se deschide astăzi';
   if (days === 1) return 'Se deschide mâine';
   if (days === 2) return 'Se deschide poimâine';
-  return `Se deschide în ${days} zile`;
+  return `Se deschide în ${days} ${formatRoDaysUnit(days)}`;
 }
 
 /** True from Friday 02:00 through Sunday, when the weekend puzzles are being released. */

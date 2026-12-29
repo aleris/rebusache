@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
-  ArrowRight,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
@@ -23,11 +22,9 @@ import {
   getActiveCycleFriday,
   getCycleAnchorFriday,
   getReleaseCutoffDate,
-  getRoWeekdayName,
   getScheduledDifficulty,
   getWeekendReleaseDates,
   isPuzzleReleased,
-  RELEASE_TIME_LABEL,
   resolveDisplayCycleFriday,
 } from '../lib/schedule';
 import { useNow } from '../lib/useNow';
@@ -35,9 +32,9 @@ import { computeHistorySummary, getAllSavedPuzzles } from '../lib/storage';
 import { useSeo } from '../lib/seo';
 import {
   CrosswordSealIcon,
-  DifficultyGridEmblem,
   FleuronDivider,
 } from '../components/NewspaperOrnaments';
+import { PuzzleEditionCard } from '../components/PuzzleEditionCard';
 
 function toIsoDate(year: number, monthIndex: number, day: number): string {
   return `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(
@@ -51,11 +48,18 @@ export const HistoryPage: React.FC = () => {
   const releaseCutoff = getReleaseCutoffDate(now);
   const previewMode = isDevPreviewEnabled();
 
+  const [searchParams] = useSearchParams();
+  const requestedWeek = searchParams.get('week');
+  const requestedWeekFriday = useMemo(() => {
+    if (!requestedWeek || !parseIsoDate(requestedWeek)) return null;
+    return getCycleAnchorFriday(requestedWeek);
+  }, [requestedWeek]);
+
   const [manifest, setManifest] = useState<PuzzleManifest | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [savedMap] = useState(() => getAllSavedPuzzles());
 
-  const initialCycle = getActiveCycleFriday(now);
+  const initialCycle = requestedWeekFriday ?? getActiveCycleFriday(now);
   const initialParsed = parseIsoDate(initialCycle);
   const [selectedFriday, setSelectedFriday] =
     useState<string>(initialCycle);
@@ -66,6 +70,16 @@ export const HistoryPage: React.FC = () => {
     initialParsed ? initialParsed.month - 1 : now.getMonth(),
   );
   const initializedRef = useRef(false);
+
+  useEffect(() => {
+    if (!requestedWeekFriday) return;
+    setSelectedFriday(requestedWeekFriday);
+    const parsed = parseIsoDate(requestedWeekFriday);
+    if (parsed) {
+      setViewYear(parsed.year);
+      setViewMonth(parsed.month - 1);
+    }
+  }, [requestedWeekFriday]);
 
   useSeo({
     title: 'Arhivă & istoric de final de săptămână',
@@ -81,7 +95,8 @@ export const HistoryPage: React.FC = () => {
         setManifest(data);
         if (!initializedRef.current) {
           initializedRef.current = true;
-          const preferred = resolveDisplayCycleFriday(data, now);
+          const preferred =
+            requestedWeekFriday ?? resolveDisplayCycleFriday(data, now);
           setSelectedFriday(preferred);
           const parsed = parseIsoDate(preferred);
           if (parsed) {
@@ -432,7 +447,7 @@ export const HistoryPage: React.FC = () => {
                     <span className="cal-pip" /> Neînceput
                   </span>
                   <span className="legend-chip">
-                    <Lock size={10} /> Blocat până la 02:00
+                    <Lock size={10} /> Blocat
                   </span>
                 </div>
               </section>
@@ -477,93 +492,18 @@ export const HistoryPage: React.FC = () => {
                   <div className="day-puzzle-list">
                     {DIFFICULTIES.map((diff, index) => {
                       const date = selectedDates[diff];
-                      const cfg = DIFFICULTY_CONFIG[diff];
-                      const slot = getSlotState(date, diff);
-                      const cardInner = (
-                        <>
-                          <div className="news-edition-emblem">
-                            <DifficultyGridEmblem difficulty={diff} />
-                          </div>
-
-                          <div className="news-edition-body">
-                            <div className="news-edition-top">
-                              <span className="news-edition-num">
-                                {['I', 'II', 'III'][index]}.
-                              </span>
-                              <span className="news-edition-title">
-                                {cfg.label}
-                              </span>
-                              <span className="news-edition-score">
-                                max{' '}
-                                {computeMaxScore(diff, slot.info?.letterCount)}{' '}
-                                pct
-                              </span>
-                            </div>
-                            <div className="day-puzzle-release">
-                              {getRoWeekdayName(date)}, {formatRoDateLong(date)}{' '}
-                            </div>
-                            <div className="news-edition-meta">
-                              {slot.available && slot.info
-                                ? `Grilă ${slot.info.width}×${slot.info.height} · ${slot.info.wordCount} cuvinte`
-                                : !slot.released
-                                  ? `Se deschide ${getRoWeekdayName(
-                                      date,
-                                    )}`
-                                  : 'Indisponibil pentru această săptămână'}
-                            </div>
-                          </div>
-
-                          <div className="news-edition-action">
-                            {slot.available ? (
-                              <>
-                                {slot.isDone && slot.saved && (
-                                  <span className="news-stamp done">
-                                    Rezolvat
-                                    <small>{slot.saved.score} pct</small>
-                                  </span>
-                                )}
-                                {slot.inProgress && slot.saved && (
-                                  <span className="news-stamp progress">
-                                    În lucru
-                                    <small>0 / {slot.saved.score} pct</small>
-                                  </span>
-                                )}
-                                {!slot.isDone && !slot.inProgress && (
-                                  <span className="news-open-cta">
-                                    <span>Rezolvă</span>
-                                    <ArrowRight size={14} />
-                                  </span>
-                                )}
-                              </>
-                            ) : !slot.released ? (
-                              <span className="news-locked-cta">
-                                <Lock size={11} />
-                                <span>{RELEASE_TIME_LABEL}</span>
-                              </span>
-                            ) : (
-                              <span className="news-locked-cta unavailable">
-                                Indisponibil
-                              </span>
-                            )}
-                          </div>
-                        </>
-                      );
-
-                      return slot.available ? (
-                        <Link
+                      return (
+                        <PuzzleEditionCard
                           key={diff}
-                          to={`/puzzle/${date}/${diff}`}
-                          className="news-edition-card day-puzzle-link"
-                        >
-                          {cardInner}
-                        </Link>
-                      ) : (
-                        <div
-                          key={diff}
-                          className="news-edition-card day-puzzle-link is-locked"
-                        >
-                          {cardInner}
-                        </div>
+                          difficulty={diff}
+                          index={index}
+                          date={date}
+                          info={manifest?.days[date]?.[diff]}
+                          saved={savedMap[`${date}:${diff}`]}
+                          manifestLoaded={Boolean(manifest)}
+                          now={now}
+                          previewMode={previewMode}
+                        />
                       );
                     })}
                   </div>

@@ -128,6 +128,13 @@ export function formatRoDateShort(iso: string): string {
   return `${parsed.day} ${monthName}`;
 }
 
+export function formatRoDateCompact(iso: string): string {
+  const parsed = parseIsoDate(iso);
+  if (!parsed) return iso;
+  const monthName = RO_MONTHS_SHORT[parsed.month - 1] ?? String(parsed.month);
+  return `${parsed.day} ${monthName} ${parsed.year}`;
+}
+
 function addDaysToIso(iso: string, deltaDays: number): string {
   const parsed = parseIsoDate(iso);
   if (!parsed) return iso;

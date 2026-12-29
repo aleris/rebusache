@@ -26,7 +26,6 @@ import {
   getReleaseDateForDifficulty,
   getRoWeekdayName,
   isPuzzleReleased,
-  RELEASE_TIME_LABEL,
   resolveDisplayCycleFriday,
 } from '../lib/schedule';
 import {
@@ -155,7 +154,7 @@ export const PuzzlePage: React.FC = () => {
         showToast(
           `Careul ${DIFFICULTY_CONFIG[targetDifficulty].label} se deschide ${getRoWeekdayName(
             targetDate,
-          )} la ora ${RELEASE_TIME_LABEL}.`,
+          )}.`,
           'info',
         );
         return;
@@ -1244,7 +1243,7 @@ export const PuzzlePage: React.FC = () => {
                               {DIFFICULTY_CONFIG[diff].label}
                             </span>
                             <span className="popover-status">
-                              {getRoWeekdayName(targetDate)} {RELEASE_TIME_LABEL}
+                              {getRoWeekdayName(targetDate)}
                             </span>
                           </span>
                           <kbd className="btn-kbd">Alt+{idx + 1}</kbd>

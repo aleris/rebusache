@@ -1,23 +1,21 @@
 import React, {useEffect, useMemo, useState} from 'react'
-import {Link, useNavigate} from 'react-router-dom'
+import {Link} from 'react-router-dom'
 import {ArrowRight, CalendarDays, Clock} from 'lucide-react'
-import type {Difficulty, PuzzleManifest} from '../types/puzzle'
+import type {PuzzleManifest} from '../types/puzzle'
 import {fetchManifest} from '../lib/api'
 import {isDevPreviewEnabled} from '../lib/devParams'
-import {computeMaxScore, computeScoreBreakdown, DIFFICULTIES, DIFFICULTY_CONFIG} from '../lib/scoring'
+import {DIFFICULTIES, DIFFICULTY_CONFIG} from '../lib/scoring'
 import {formatRoDateLong, formatRoWeekendRange} from '../lib/romanian'
 import {
   getActiveCycleFriday,
   getEditionNumber,
   getNextPuzzleRelease,
-  getRelativeReleaseStatus,
+  getPreviousCycleFriday,
   getReleaseCutoffDate,
-  getReleaseDateForDifficulty,
-  getRoWeekdayName,
   getWeekCycleFriday,
   getWeekendReleaseDates,
+  hasCycleEntries,
   isPuzzleReleasePeriod,
-  isPuzzleReleased,
   resolveDisplayCycleFriday,
 } from '../lib/schedule'
 import {useNow} from '../lib/useNow'
@@ -27,21 +25,14 @@ import {
 } from '../lib/storage'
 import {useSeo} from '../lib/seo'
 import {
-  DifficultyGridEmblem,
   EditionStamp,
   FleuronDivider,
   MastheadCrest,
 } from '../components/NewspaperOrnaments'
+import {PuzzleEditionCard} from '../components/PuzzleEditionCard'
 import vignetteImg from '../assets/newspaper-vignette.jpg'
 
-const DIFFICULTY_SUBTITLES: Record<Difficulty, string> = {
-  easy: 'Încălzire la cafeaua de dimineață',
-  medium: 'Ritmul clasic de gazetă',
-  hard: 'Vocabular rar & definiții fine',
-}
-
 export const LandingPage: React.FC = () => {
-  const navigate = useNavigate()
   const [manifest, setManifest] = useState<PuzzleManifest | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [savedMap] = useState(() => getAllSavedPuzzles())
@@ -97,13 +88,13 @@ export const LandingPage: React.FC = () => {
   const nextPuzzle = getNextPuzzleRelease(now)
   const showNextPuzzleNote = !isPuzzleReleasePeriod(now) && nextPuzzle !== null
 
-  const handleStart = (difficulty: Difficulty) => {
-    if (!manifest) return
-    const date = getReleaseDateForDifficulty(cycleFriday, difficulty)
-    const info = manifest.days[date]?.[difficulty]
-    if (!info || (!previewMode && !isPuzzleReleased(date, now))) return
-    navigate(`/puzzle/${date}/${difficulty}`)
-  }
+  const previousEditionFriday = useMemo(() => {
+    if (!manifest) return activeCycleFriday
+    const candidate = getPreviousCycleFriday(cycleFriday)
+    if (hasCycleEntries(manifest, candidate)) return candidate
+    const fallback = resolveDisplayCycleFriday(manifest, now)
+    return hasCycleEntries(manifest, fallback) ? fallback : candidate
+  }, [activeCycleFriday, cycleFriday, manifest, now])
 
   return (
     <main className="broadsheet-shell">
@@ -199,92 +190,19 @@ export const LandingPage: React.FC = () => {
               ) : (
                 <div className="news-difficulty-stack">
                   {DIFFICULTIES.map((diff, index) => {
-                    const cfg = DIFFICULTY_CONFIG[diff]
                     const releaseDate = cycleDates[diff]
-                    const info = manifest?.days[releaseDate]?.[diff]
-                    const released = isPuzzleReleased(releaseDate, now)
-                    const available = Boolean(info) && released
-                    const canOpen = available || (previewMode && Boolean(info))
-                    const saved = savedMap[`${releaseDate}:${diff}`]
-                    const filledCount = saved
-                      ? Object.values(saved.cells).filter((c) => Boolean(c.value)).length
-                      : 0
-                    const isDone = saved?.status === 'completed'
-                    const inProgress = !isDone && filledCount > 0
-                    const breakdown = saved ? computeScoreBreakdown(saved) : null
-                    const scoreDisplay = breakdown ? breakdown.earned : 0
-                    const scoreMax = breakdown
-                      ? breakdown.displayMax
-                      : computeMaxScore(diff, info?.letterCount)
-                    const statusLabel = !manifest
-                      ? 'Se încarcă...'
-                      : available
-                        ? 'Deschis'
-                        : released
-                          ? 'Indisponibil'
-                          : getRelativeReleaseStatus(releaseDate, now)
-                    const statusTone = available
-                      ? 'is-open'
-                      : released
-                        ? 'is-unavailable'
-                        : 'is-locked'
-
                     return (
-                      <button
+                      <PuzzleEditionCard
                         key={diff}
-                        type="button"
-                        className={`news-edition-card ${released ? '' : 'is-locked'}`}
-                        disabled={!canOpen}
-                        onClick={() => handleStart(diff)}
-                      >
-                        <div className="news-edition-emblem">
-                          <DifficultyGridEmblem difficulty={diff}/>
-                        </div>
-
-                        <div className="news-edition-body">
-                          <div className="news-edition-top">
-                            <span className="news-edition-num">
-                              {['I', 'II', 'III'][index]}.
-                            </span>
-                            <span className="news-edition-title">{cfg.label}</span>
-                            <span className="news-edition-score">
-                              {scoreDisplay} / {scoreMax} pct
-                            </span>
-                          </div>
-                          <div className="news-edition-sub">{DIFFICULTY_SUBTITLES[diff]}</div>
-                          <div className="news-edition-info">
-                            <div className="news-edition-date">
-                              {getRoWeekdayName(releaseDate)}, {formatRoDateLong(releaseDate)}
-                            </div>
-                            <div className={`news-edition-meta news-edition-status ${statusTone}`}>
-                              {statusLabel}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="news-edition-action">
-                          {available && (
-                            <>
-                              {isDone && saved && (
-                                <span className="news-stamp done">
-                                  Rezolvat
-                                </span>
-                              )}
-                              {inProgress && saved && (
-                                <span className="news-stamp progress">
-                                  În lucru
-                                </span>
-                              )}
-                              {!isDone && !inProgress && (
-                                <span className="news-open-cta">
-                                  <span>Rezolvă</span>
-                                  <ArrowRight size={14}/>
-                                </span>
-                              )}
-                            </>
-                          )}
-                        </div>
-                      </button>
+                        difficulty={diff}
+                        index={index}
+                        date={releaseDate}
+                        info={manifest?.days[releaseDate]?.[diff]}
+                        saved={savedMap[`${releaseDate}:${diff}`]}
+                        manifestLoaded={Boolean(manifest)}
+                        now={now}
+                        previewMode={previewMode}
+                      />
                     )
                   })}
 
@@ -302,13 +220,16 @@ export const LandingPage: React.FC = () => {
                         Următorul careu{' '}
                         {nextPuzzle.daysUntil === 0
                           ? `apare astăzi, ${formatRoDateLong(nextPuzzle.date)}.`
-                          : `apare în ${nextPuzzle.daysUntil} ${
-                            nextPuzzle.daysUntil === 1 ? 'zi' : 'zile'
-                          }, pe ${formatRoDateLong(nextPuzzle.date)}.`}
+                          : nextPuzzle.daysUntil === 1
+                            ? `apare mâine, ${formatRoDateLong(nextPuzzle.date)}.`
+                            : `apare în ${nextPuzzle.daysUntil} zile, pe ${formatRoDateLong(nextPuzzle.date)}.`}
                         <br/>
                         Între timp poți rezolva alte careuri din edițiile anterioare.
                       </p>
-                      <Link to="/history" className="news-schedule-previous-link">
+                      <Link
+                        to={`/history?week=${previousEditionFriday}`}
+                        className="news-schedule-previous-link"
+                      >
                         <CalendarDays size={13}/>
                         <span>Vezi ediția anterioară</span>
                         <ArrowRight size={12}/>
