@@ -38,7 +38,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const REPO_ROOT = resolve(__dirname, '..');
 
-const DIFFICULTIES = ['easy', 'normal', 'hard'];
+const DIFFICULTIES = ['easy', 'medium', 'hard'];
 
 const DIFFICULTY_PRESETS = {
   easy: {
@@ -55,9 +55,9 @@ const DIFFICULTY_PRESETS = {
     clueStyle:
       'UȘOR: definiții directe, familiare, pe sensul cel mai cunoscut al cuvântului.',
   },
-  normal: {
+  medium: {
     size: '8x8',
-    label: 'Normal',
+    label: 'Echilibrat',
     words: 'ro_freq',
     minScore: 40,
     wordBias: 2.5,
@@ -67,7 +67,7 @@ const DIFFICULTY_PRESETS = {
     maxGridAttempts: 8,
     dexGate: { maxInvalid: 0, maxObscure: 1, maxColloquial: 1, maxSpecialist: 4 },
     clueStyle:
-      'NORMAL: definiții clasice de rebus, concise, precise și variate.',
+      'ECHILIBRAT: definiții clasice de rebus, concise, precise și variate.',
   },
   hard: {
     size: '11x11',
@@ -189,10 +189,10 @@ function enumerateDates(startIso, endIso) {
 }
 
 // Weekend schedule: puzzles are stored under their release date.
-// Friday = easy, Saturday = normal, Sunday = hard; each unlocks at 02:00 local time.
+// Friday = easy, Saturday = medium, Sunday = hard; each unlocks at 02:00 local time.
 const WEEKEND_DAY_TO_DIFFICULTY = {
   5: 'easy', // Friday
-  6: 'normal', // Saturday
+  6: 'medium', // Saturday
   0: 'hard', // Sunday
 };
 
@@ -285,7 +285,7 @@ Usage:
   node scripts/generate-puzzles.mjs [options]
 
 Weekend Schedule:
-  Friday = easy, Saturday = normal, Sunday = hard (stored under each release date).
+  Friday = easy, Saturday = medium, Sunday = hard (stored under each release date).
   The web app hides each puzzle until 02:00 local time on its release date.
 
 Batch Generation Options:
@@ -293,13 +293,13 @@ Batch Generation Options:
   --continue                Backfill missing weekend puzzles, then generate new days after the latest date in index.json
   --days <N>                Number of calendar days to scan (default: 1); only Fri/Sat/Sun produce puzzles
   --end <YYYY-MM-DD>        Inclusive end date (alternative to --days)
-  --difficulties <csv>      Restrict to a subset of easy,normal,hard (default: all scheduled slots)
+  --difficulties <csv>      Restrict to a subset of easy,medium,hard (default: all scheduled slots)
   --force                   Overwrite existing puzzles instead of skipping them
   --concurrency <N>         Parallel puzzles to process at once (default: 1)
   --seed-salt <str>         Salt for deterministic grid seeds (default: rebusache-2026)
   --words <name>            Override xwords wordlist for all difficulties (default: ro_freq)
   --words-easy <name>       Override wordlist for easy puzzles
-  --words-normal <name>     Override wordlist for normal puzzles
+  --words-medium <name>     Override wordlist for medium puzzles
   --words-hard <name>       Override wordlist for hard puzzles
   --min-score <N>           Override minimum word frequency score (1..100; scored wordlists only)
   --word-bias <float>       Override frequency bias exponent for candidate shuffling (0 = uniform)
@@ -442,8 +442,8 @@ function parseArgs(argv) {
         opts.wordsByDiff.easy = nextVal(i, arg);
         i++;
         break;
-      case '--words-normal':
-        opts.wordsByDiff.normal = nextVal(i, arg);
+      case '--words-medium':
+        opts.wordsByDiff.medium = nextVal(i, arg);
         i++;
         break;
       case '--words-hard':
@@ -1744,7 +1744,7 @@ async function main() {
     rangeEnd = endDate;
     rangeDays = dates.length;
 
-    // Build work queue: only Friday easy, Saturday normal, Sunday hard.
+    // Build work queue: only Friday easy, Saturday medium, Sunday hard.
     const planned = buildWeekendTasks(dates, opts.difficulties, existingFileFor, {
       force: opts.force,
     });
@@ -1768,7 +1768,7 @@ async function main() {
     console.log(`Date range   : ${rangeStart} .. ${rangeEnd} (${rangeDays} day(s))`);
   }
   console.log(`Difficulties : ${opts.difficulties.join(', ')}`);
-  console.log('Schedule     : Friday=easy, Saturday=normal, Sunday=hard (unlock 02:00 local)');
+  console.log('Schedule     : Friday=easy, Saturday=medium, Sunday=hard (unlock 02:00 local)');
   console.log(
     isContinue
       ? `To generate  : ${tasks.length} puzzle(s)`
@@ -1801,7 +1801,7 @@ async function main() {
     console.log(
       skippedExisting > 0
         ? '\nEverything in the requested range is already generated. Use --force to regenerate.'
-        : '\nNo scheduled weekend puzzles in the requested range (Friday=easy, Saturday=normal, Sunday=hard).',
+        : '\nNo scheduled weekend puzzles in the requested range (Friday=easy, Saturday=medium, Sunday=hard).',
     );
     return;
   }
