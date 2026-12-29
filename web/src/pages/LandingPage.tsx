@@ -231,7 +231,7 @@ export const LandingPage: React.FC = () => {
                         className="news-schedule-previous-link"
                       >
                         <CalendarDays size={13}/>
-                        <span>Vezi ediția anterioară</span>
+                        <span>Vezi edițiile anterioare</span>
                         <ArrowRight size={12}/>
                       </Link>
                     </div>
