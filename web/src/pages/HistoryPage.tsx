@@ -20,9 +20,11 @@ import {
   RO_WEEKDAYS_SHORT,
 } from '../lib/romanian';
 import {
+  EDITION_SERIES_START_FRIDAY,
   getActiveCycleFriday,
   getCycleAnchorFriday,
   getReleaseCutoffDate,
+  getReleaseTooltipText,
   getScheduledDifficulty,
   getWeekendReleaseDates,
   isPuzzleReleased,
@@ -36,6 +38,9 @@ import {
   FleuronDivider,
 } from '../components/NewspaperOrnaments';
 import { PuzzleEditionCard } from '../components/PuzzleEditionCard';
+
+const MIN_VIEW_YEAR = 2026;
+const MIN_VIEW_MONTH = 11; // December (0-based)
 
 function toIsoDate(year: number, monthIndex: number, day: number): string {
   return `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(
@@ -114,13 +119,21 @@ export const HistoryPage: React.FC = () => {
   const weekendCount = useMemo(
     () =>
       calendarCells.filter(
-        (cell) => cell.iso && getScheduledDifficulty(cell.iso) === 'easy',
+        (cell) =>
+          cell.iso &&
+          cell.iso >= EDITION_SERIES_START_FRIDAY &&
+          getScheduledDifficulty(cell.iso) === 'easy',
       ).length,
     [calendarCells],
   );
 
+  const canGoPreviousMonth =
+    viewYear > MIN_VIEW_YEAR ||
+    (viewYear === MIN_VIEW_YEAR && viewMonth > MIN_VIEW_MONTH);
+
   const shiftMonth = (delta: number) => {
     const next = new Date(viewYear, viewMonth + delta, 1);
+    if (next < new Date(MIN_VIEW_YEAR, MIN_VIEW_MONTH, 1)) return;
     setViewYear(next.getFullYear());
     setViewMonth(next.getMonth());
   };
@@ -164,7 +177,8 @@ export const HistoryPage: React.FC = () => {
     let first = -1;
     let last = -1;
     calendarCells.forEach((cell, idx) => {
-      if (!cell.iso || !getScheduledDifficulty(cell.iso)) return;
+      if (!cell.iso || cell.iso < EDITION_SERIES_START_FRIDAY) return;
+      if (!getScheduledDifficulty(cell.iso)) return;
       if (getCycleAnchorFriday(cell.iso) !== selectedFriday) return;
       if (first === -1) first = idx;
       last = idx;
@@ -309,6 +323,7 @@ export const HistoryPage: React.FC = () => {
                     type="button"
                     className="news-btn news-btn-compact"
                     aria-label="Luna anterioară"
+                    disabled={!canGoPreviousMonth}
                     onClick={() => shiftMonth(-1)}
                   >
                     <ChevronLeft size={15} />
@@ -379,7 +394,13 @@ export const HistoryPage: React.FC = () => {
                     }
 
                     const difficulty = getScheduledDifficulty(cell.iso);
-                    if (!difficulty) {
+                    const slot = difficulty
+                      ? getSlotState(cell.iso, difficulty)
+                      : null;
+                    const isPreSeriesDay =
+                      cell.iso < EDITION_SERIES_START_FRIDAY &&
+                      !slot?.available;
+                    if (!difficulty || !slot || isPreSeriesDay) {
                       return (
                         <div
                           key={cell.iso}
@@ -392,13 +413,12 @@ export const HistoryPage: React.FC = () => {
                       );
                     }
 
-                    const slot = getSlotState(cell.iso, difficulty);
                     const cellCycleFriday = getCycleAnchorFriday(cell.iso);
                     const selectable = isCycleSelectable(cellCycleFriday);
                     const isSelected = cellCycleFriday === selectedFriday;
                     const isToday = cell.iso === todayIso;
                     const stateLabel = !slot.released
-                      ? 'Blocat'
+                      ? 'Nepublicat'
                       : slot.available && slot.isDone
                         ? 'Rezolvat'
                         : slot.available && slot.inProgress
@@ -420,30 +440,39 @@ export const HistoryPage: React.FC = () => {
                       .join(' ');
 
                     return (
-                      <button
+                      <div
                         key={cell.iso}
-                        type="button"
-                        disabled={!selectable}
-                        className={cellClasses}
+                        className="calendar-day-cell"
                         style={gridStyle}
-                        aria-pressed={isSelected}
-                        aria-label={`${formatRoDateLong(cell.iso)}, ${
-                          DIFFICULTY_CONFIG[difficulty].label
-                        }: ${stateLabel}`}
-                        onClick={() => setSelectedFriday(cellCycleFriday)}
                       >
-                        {isToday && (
-                          <span className="calendar-today-tag">Azi</span>
-                        )}
-                        <span className="calendar-day-num">{cell.day}</span>
-                        <span className="calendar-day-diff">
-                          {DIFFICULTY_CONFIG[difficulty].shortLabel}
-                        </span>
-                        <span className="calendar-day-state">
-                          {!slot.released && <Lock size={9} />}
-                          {stateLabel}
-                        </span>
-                      </button>
+                        <button
+                          type="button"
+                          disabled={!selectable}
+                          className={cellClasses}
+                          aria-pressed={isSelected}
+                          aria-label={`${formatRoDateLong(cell.iso)}, ${
+                            DIFFICULTY_CONFIG[difficulty].label
+                          }: ${stateLabel}`}
+                          onClick={() => setSelectedFriday(cellCycleFriday)}
+                        >
+                          {isToday && (
+                            <span className="calendar-today-tag">Azi</span>
+                          )}
+                          <span className="calendar-day-num">{cell.day}</span>
+                          <span className="calendar-day-diff">
+                            {DIFFICULTY_CONFIG[difficulty].shortLabel}
+                          </span>
+                          <span className="calendar-day-state">
+                            {!slot.released && <Lock size={9} />}
+                            {stateLabel}
+                          </span>
+                          {!slot.released && (
+                            <span className="calendar-tooltip" role="tooltip">
+                              {getReleaseTooltipText(cell.iso, now)}
+                            </span>
+                          )}
+                        </button>
+                      </div>
                     );
                   })}
                 </div>
@@ -459,7 +488,7 @@ export const HistoryPage: React.FC = () => {
                     <span className="cal-pip" /> Neînceput
                   </span>
                   <span className="legend-chip">
-                    <Lock size={10} /> Blocat
+                    <Lock size={10} /> Nepublicat
                   </span>
                 </div>
               </section>

@@ -1,6 +1,6 @@
 import type { Difficulty, PuzzleManifest } from '../types/puzzle';
 import { getEffectiveNow } from './devParams';
-import { getLocalIsoDate, parseIsoDate } from './romanian';
+import { formatRoDateLong, getLocalIsoDate, parseIsoDate } from './romanian';
 
 const RELEASE_HOUR = 2;
 
@@ -137,7 +137,7 @@ export function getCompactReleaseCountdown(
     const weekday = getRoWeekdayName(dateIso);
     return weekday
       ? `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)}`
-      : 'Blocat';
+      : 'Nepublicat';
   }
   const days = Math.round(
     (Date.UTC(target.year, target.month - 1, target.day) -
@@ -168,6 +168,25 @@ export function getRelativeReleaseStatus(
   if (days === 1) return 'Se deschide mâine';
   if (days === 2) return 'Se deschide poimâine';
   return `Se deschide în ${days} ${formatRoDaysUnit(days)}`;
+}
+
+/** Rich tooltip text for a locked puzzle cell. */
+export function getReleaseTooltipText(
+  dateIso: string,
+  now: Date = getEffectiveNow(),
+): string {
+  const today = parseIsoDate(getLocalIsoDate(now));
+  const target = parseIsoDate(dateIso);
+  if (!today || !target) return `Va fi publicat pe data ${formatRoDateLong(dateIso)}`;
+  const days = Math.round(
+    (Date.UTC(target.year, target.month - 1, target.day) -
+      Date.UTC(today.year, today.month - 1, today.day)) /
+      86_400_000,
+  );
+  if (days <= 0) return 'Va fi publicat astăzi';
+  if (days === 1) return 'Va fi publicat mâine';
+  if (days === 2) return 'Va fi publicat poimâine';
+  return `Va fi publicat în ${days} ${formatRoDaysUnit(days)}, pe data ${formatRoDateLong(dateIso)}`;
 }
 
 /** True from Friday 02:00 through Sunday, when the weekend puzzles are being released. */
@@ -237,7 +256,7 @@ export function getRoWeekdayName(dateIso: string): string {
 }
 
 /** Friday anchor of the first published weekend (25–27 Dec 2026). Issue numbering starts at 1 here. */
-const EDITION_SERIES_START_FRIDAY = '2026-12-25';
+export const EDITION_SERIES_START_FRIDAY = '2026-12-25';
 
 /** Sequential issue number for a weekend cycle, counted from the first published weekend. */
 export function getEditionNumber(cycleFridayIso: string): number {
