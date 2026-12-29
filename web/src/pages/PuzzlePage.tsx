@@ -82,6 +82,71 @@ type HoverTarget =
   | { source: 'clue'; wordKey: string }
   | null;
 
+const MAX_UNDO_STEPS = 100;
+
+interface UndoSnapshot {
+  cells: Record<string, SavedCell>;
+  score: number;
+  checksUsed: number;
+  revealsUsed: number;
+  checkWrongCount?: number;
+  checkPenalty?: number;
+  revealPenalty?: number;
+  revealedWords: string[];
+  status: SavedPuzzleState['status'];
+  completedAt?: string;
+  activeCell: CellCoord;
+  direction: Direction;
+  draftMode: boolean;
+}
+
+interface UndoEntry {
+  snapshot: UndoSnapshot;
+  key: string;
+}
+
+function createUndoSnapshot(
+  state: SavedPuzzleState,
+  activeCell: CellCoord,
+  direction: Direction,
+  draftMode: boolean,
+): UndoSnapshot {
+  return {
+    cells: state.cells,
+    score: state.score,
+    checksUsed: state.checksUsed,
+    revealsUsed: state.revealsUsed,
+    checkWrongCount: state.checkWrongCount,
+    checkPenalty: state.checkPenalty,
+    revealPenalty: state.revealPenalty,
+    revealedWords: state.revealedWords,
+    status: state.status,
+    completedAt: state.completedAt,
+    activeCell,
+    direction,
+    draftMode,
+  };
+}
+
+function restoreUndoSnapshot(
+  prev: SavedPuzzleState,
+  snapshot: UndoSnapshot,
+): SavedPuzzleState {
+  return {
+    ...prev,
+    cells: snapshot.cells,
+    score: snapshot.score,
+    checksUsed: snapshot.checksUsed,
+    revealsUsed: snapshot.revealsUsed,
+    checkWrongCount: snapshot.checkWrongCount,
+    checkPenalty: snapshot.checkPenalty,
+    revealPenalty: snapshot.revealPenalty,
+    revealedWords: snapshot.revealedWords,
+    status: snapshot.status,
+    completedAt: snapshot.completedAt,
+  };
+}
+
 export const PuzzlePage: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
@@ -123,6 +188,8 @@ export const PuzzlePage: React.FC = () => {
 
   const toastTimerRef = useRef<number | null>(null);
   const activeClueTextRef = useRef<HTMLDivElement>(null);
+  const undoStackRef = useRef<UndoEntry[]>([]);
+  const redoStackRef = useRef<UndoEntry[]>([]);
 
   const showToast = useCallback(
     (text: string, tone: ToastState['tone'] = 'info') => {
@@ -176,6 +243,8 @@ export const PuzzlePage: React.FC = () => {
   // Load puzzle and saved progress whenever route changes
   useEffect(() => {
     let active = true;
+    undoStackRef.current = [];
+    redoStackRef.current = [];
     setLoading(true);
     setError(null);
     setToast(null);
@@ -283,6 +352,13 @@ export const PuzzlePage: React.FC = () => {
     ) => {
       setSavedState((prev) => {
         if (!prev || !model) return prev;
+        const prevSnapshot = createUndoSnapshot(
+          prev,
+          activeCell,
+          direction,
+          draftMode,
+        );
+        const prevKey = JSON.stringify(prevSnapshot);
         let next = updater(prev);
 
         if (checkForCompletion && next.status !== 'completed') {
@@ -318,11 +394,26 @@ export const PuzzlePage: React.FC = () => {
           }
         }
 
+        const nextKey = JSON.stringify(
+          createUndoSnapshot(next, activeCell, direction, draftMode),
+        );
+        if (nextKey !== prevKey) {
+          const stack = undoStackRef.current;
+          // React StrictMode runs updaters twice; do not duplicate the same entry.
+          if (stack[stack.length - 1]?.key !== prevKey) {
+            stack.push({ snapshot: prevSnapshot, key: prevKey });
+            if (stack.length > MAX_UNDO_STEPS) {
+              stack.shift();
+            }
+          }
+          redoStackRef.current = [];
+        }
+
         savePuzzleState(next);
         return next;
       });
     },
-    [model, showToast],
+    [activeCell, direction, draftMode, model, showToast],
   );
 
   const activeWordKey = useMemo(() => {
@@ -966,6 +1057,50 @@ export const PuzzlePage: React.FC = () => {
     refocusGrid();
   }, [model, refocusGrid, savedState, showToast, updateState]);
 
+  const restoreHistoryEntry = useCallback(
+    (entry: UndoEntry, targetStack: UndoEntry[]) => {
+      const { snapshot } = entry;
+      setSavedState((prev) => {
+        if (!prev) return prev;
+        const currentSnapshot = createUndoSnapshot(
+          prev,
+          activeCell,
+          direction,
+          draftMode,
+        );
+        const currentKey = JSON.stringify(currentSnapshot);
+        // React StrictMode runs updaters twice; do not duplicate the same entry.
+        if (targetStack[targetStack.length - 1]?.key !== currentKey) {
+          targetStack.push({ snapshot: currentSnapshot, key: currentKey });
+          if (targetStack.length > MAX_UNDO_STEPS) {
+            targetStack.shift();
+          }
+        }
+        const next = restoreUndoSnapshot(prev, snapshot);
+        savePuzzleState(next);
+        return next;
+      });
+      setActiveCell(snapshot.activeCell);
+      setDirection(snapshot.direction);
+      setDraftMode(snapshot.draftMode);
+      setOpenMenu(null);
+      refocusGrid();
+    },
+    [activeCell, direction, draftMode, refocusGrid],
+  );
+
+  const handleUndo = useCallback(() => {
+    const entry = undoStackRef.current.pop();
+    if (!entry) return;
+    restoreHistoryEntry(entry, redoStackRef.current);
+  }, [restoreHistoryEntry]);
+
+  const handleRedo = useCallback(() => {
+    const entry = redoStackRef.current.pop();
+    if (!entry) return;
+    restoreHistoryEntry(entry, undoStackRef.current);
+  }, [restoreHistoryEntry]);
+
   // Hide hover highlights while typing or navigating from the keyboard,
   // and restore them as soon as the mouse moves again.
   useEffect(() => {
@@ -996,6 +1131,40 @@ export const PuzzlePage: React.FC = () => {
           refocusGrid();
           return;
         }
+      }
+
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        !e.altKey &&
+        e.shiftKey &&
+        e.key.toLowerCase() === 'z'
+      ) {
+        e.preventDefault();
+        handleRedo();
+        return;
+      }
+
+      if (
+        e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !e.shiftKey &&
+        e.key.toLowerCase() === 'y'
+      ) {
+        e.preventDefault();
+        handleRedo();
+        return;
+      }
+
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        !e.altKey &&
+        !e.shiftKey &&
+        e.key.toLowerCase() === 'z'
+      ) {
+        e.preventDefault();
+        handleUndo();
+        return;
       }
 
       if (!e.altKey && !e.ctrlKey && !e.metaKey && e.key === '?') {
@@ -1132,10 +1301,12 @@ export const PuzzlePage: React.FC = () => {
     handleCheckWord,
     handleClearAll,
     handleClearWord,
+    handleRedo,
     handleRevealChar,
     handleRevealWord,
     handleToggleDraft,
     handleToggleMenu,
+    handleUndo,
     jumpToDifficulty,
     navigate,
     openMenu,
@@ -1577,6 +1748,12 @@ export const PuzzlePage: React.FC = () => {
 
                 <span className="kbd">Backspace</span>
                 <span>Șterge litera curentă și revine la căsuța anterioară</span>
+
+                <span className="kbd">Ctrl+Z / ⌘Z</span>
+                <span>Anulează ultima modificare</span>
+
+                <span className="kbd">Ctrl+⇧Z / ⌘⇧Z · Ctrl+Y</span>
+                <span>Reface ultima modificare anulată</span>
 
                 <span className="kbd">Alt+A/Q/I/S/T</span>
                 <span>Inserează diacritice: Ă, Â, Î, Ș, Ț</span>
