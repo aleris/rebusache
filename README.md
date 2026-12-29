@@ -181,6 +181,14 @@ pnpm exec wrangler login   # first time only
 pnpm deploy                # build + deploy to <name>.<subdomain>.workers.dev
 ```
 
+For automatic deploys from GitHub in the Cloudflare dashboard, connect the repo and set:
+
+- **Root directory**: `/web`
+- **Build command**: `pnpm build`
+- **Deploy command**: `npx wrangler deploy`
+
+`web/pnpm-workspace.yaml` includes `packages: ['.']` so Cloudflare's pnpm 9 build environment can install the project.
+
 If you use a custom obfuscation key (`PUZZLE_OBF_KEY`), set `VITE_PUZZLE_KEY` in `web/.env.local` (or the shell environment) before `pnpm deploy`. To bind the custom domain `rebusache.ro`, uncomment the `routes` entry in `web/wrangler.jsonc` once the domain's zone is active in your Cloudflare account.
 
 ---
