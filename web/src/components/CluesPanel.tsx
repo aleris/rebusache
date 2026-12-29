@@ -1,7 +1,8 @@
 import React, { useEffect, useRef } from 'react';
+import { ExternalLink } from 'lucide-react';
 import type { SavedCell } from '../types/puzzle';
 import type { GridModel, IndexedWord } from '../lib/crossword';
-import { isWordFilled } from '../lib/crossword';
+import { isWordFilled, isWordSolved } from '../lib/crossword';
 
 interface CluesPanelProps {
   model: GridModel;
@@ -75,14 +76,15 @@ export const CluesPanel: React.FC<CluesPanelProps> = ({
           const isActive = word.key === activeWordKey;
           const isHovered = hoveredWordKeys.has(word.key);
           const filled = isWordFilled(word, savedCells);
+          const solved = isWordSolved(word, savedCells);
           return (
-            <li key={word.key}>
+            <li key={word.key} className="clue-row">
               <button
                 ref={isActive ? activeItemRef : undefined}
                 type="button"
                 className={`clue-item ${isActive ? 'active' : ''} ${
                   isHovered ? 'is-hovered' : ''
-                } ${filled ? 'filled' : ''}`}
+                } ${filled ? 'filled' : ''} ${solved ? 'solved' : ''}`}
                 onClick={() => onSelectWord(word)}
                 onPointerEnter={(e) => {
                   if (e.pointerType !== 'touch') {
@@ -101,6 +103,25 @@ export const CluesPanel: React.FC<CluesPanelProps> = ({
                   )}
                 </span>
               </button>
+              {solved && (
+                <a
+                  className="clue-dex-link"
+                  href={`https://dexonline.ro/definitie/${encodeURIComponent(
+                    word.answer.toLowerCase(),
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`Deschide „${word.answer}” pe dexonline`}
+                  title="Vezi definiția pe dexonline"
+                  onPointerEnter={(e) => {
+                    if (e.pointerType !== 'touch') {
+                      onHoverWord(word.key);
+                    }
+                  }}
+                >
+                  <ExternalLink size={13} aria-hidden="true" />
+                </a>
+              )}
             </li>
           );
         })}

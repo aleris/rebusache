@@ -228,6 +228,17 @@ export function isWordFilled(
   return word.cells.every((c) => Boolean(savedCells[cellKey(c.row, c.col)]?.value));
 }
 
+export function isWordSolved(
+  word: IndexedWord,
+  savedCells: Record<string, SavedCell>,
+): boolean {
+  const answerChars = Array.from(word.answer);
+  return word.cells.every((c, i) => {
+    const saved = savedCells[cellKey(c.row, c.col)];
+    return Boolean(saved?.value) && charsMatch(saved.value, answerChars[i] ?? '');
+  });
+}
+
 export function countFilledCells(
   model: GridModel,
   savedCells: Record<string, SavedCell>,

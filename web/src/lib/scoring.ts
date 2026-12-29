@@ -17,7 +17,7 @@ export interface DifficultyConfig {
   };
 }
 
-export const DIFFICULTIES: readonly Difficulty[] = ['easy', 'normal', 'hard'] as const;
+export const DIFFICULTIES: readonly Difficulty[] = ['easy', 'medium', 'hard'] as const;
 
 export const DIFFICULTY_CONFIG: Record<Difficulty, DifficultyConfig> = {
   easy: {
@@ -32,11 +32,11 @@ export const DIFFICULTY_CONFIG: Record<Difficulty, DifficultyConfig> = {
       revealPerLetter: 6,
     },
   },
-  normal: {
-    id: 'normal',
-    label: 'Normal',
-    shortLabel: 'Normal',
-    gridHint: '8×8 · nivel mediu',
+  medium: {
+    id: 'medium',
+    label: 'Echilibrat',
+    shortLabel: 'Echilibrat',
+    gridHint: '8×8 · nivel echilibrat',
     pointsPerLetter: 8,
     typicalLetters: 52,
     penalties: {
@@ -59,7 +59,7 @@ export const DIFFICULTY_CONFIG: Record<Difficulty, DifficultyConfig> = {
 };
 
 export function isDifficulty(value: string | undefined): value is Difficulty {
-  return value === 'easy' || value === 'normal' || value === 'hard';
+  return value === 'easy' || value === 'medium' || value === 'hard';
 }
 
 export function computeMaxScore(
@@ -114,9 +114,6 @@ export function computeScoreBreakdown(state: SavedPuzzleState): ScoreBreakdown {
   const totalMax = Math.max(0, state.maxScore);
   const currentMax = Math.max(0, state.score);
   const isCompleted = state.status === 'completed';
-  const earned = isCompleted ? currentMax : 0;
-  const displayScore = earned;
-  const displayMax = isCompleted ? totalMax : currentMax;
   const totalPenalty = Math.max(0, totalMax - currentMax);
   const revealedCount = Math.max(0, state.revealsUsed ?? 0);
   const revealPenalty =
@@ -134,6 +131,15 @@ export function computeScoreBreakdown(state: SavedPuzzleState): ScoreBreakdown {
       : checkPenalty > 0 && checkWrongRate > 0
         ? Math.round(checkPenalty / checkWrongRate)
         : 0;
+  const pointsPerLetter = DIFFICULTY_CONFIG[state.difficulty].pointsPerLetter;
+  const verifiedCorrectCount = Object.values(state.cells ?? {}).filter(
+    (cell) => cell.status === 'correct',
+  ).length;
+  const earned = isCompleted
+    ? currentMax
+    : Math.max(0, verifiedCorrectCount * pointsPerLetter - checkPenalty);
+  const displayScore = earned;
+  const displayMax = isCompleted ? totalMax : currentMax;
   const hasPenalty = currentMax < totalMax;
   const isFlooredAtZero = currentMax === 0 && checkPenalty + revealPenalty > totalMax;
 

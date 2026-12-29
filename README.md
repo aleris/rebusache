@@ -6,7 +6,7 @@ Instead of running a daily cron workflow, puzzles are pre-generated in large bat
 
 ## Project Structure
 
-- `xwords/` — Fast Rust crossword grid generator (`5×5` Easy, `8×8` Normal, `11×11` Hard) with Romanian DEX wordlists.
+- `xwords/` — Fast Rust crossword grid generator (`5×5` Easy, `8×8` Medium, `11×11` Hard) with Romanian DEX wordlists.
 - `scripts/build-wordlist.mjs` — Builds the frequency-ranked Romanian wordlist (`xwords/words/ro_freq.txt` + `ro_freq.bincode`) by combining `ro_dex_080.txt` with `rspeer/wordfreq` and `hermitdave/FrequencyWords`.
 - `scripts/generate-puzzles.mjs` — Local zero-dependency Node.js pipeline that generates frequency-ranked grids, gates/grounds Romanian definitions via `dexonline.ro`, fills clues via an OpenAI-compatible LLM API, and writes obfuscated puzzle files + manifest.
 - `scripts/dexonline.mjs` — Standalone CLI & library for fetching, ranking, classifying, and caching Romanian definitions from `dexonline.ro`.
@@ -61,7 +61,7 @@ Any OpenAI-compatible `/chat/completions` provider works by changing `LLM_BASE_U
 
 ### 3. Run the Batch Pipeline
 
-Generate weekend puzzles according to the schedule: **Friday `easy`**, **Saturday `normal`**, **Sunday `hard`**. Each puzzle is stored under its release date and hidden by the web app until 02:00 local time on that day.
+Generate weekend puzzles according to the schedule: **Friday `easy`**, **Saturday `medium`**, **Sunday `hard`**. Each puzzle is stored under its release date and hidden by the web app until 02:00 local time on that day.
 
 ```bash
 # Fill missing weekend puzzles, then scan 90 calendar days after the latest existing date
@@ -110,7 +110,7 @@ node scripts/generate-puzzles.mjs --help
 
 ### Grounding Clues with `dexonline.ro`
 
-By default, the pipeline uses the frequency-ranked `ro_freq` wordlist (`min-score` 60/40/40, `word-bias` 3.5/2.5/1.5, `best-of` 12/4/2 across `easy`/`normal`/`hard`) and looks up Romanian dictionary definitions via `dexonline.ro` (`https://dexonline.ro/definitie/<word>/json`). Before calling the LLM, `classifyDexEntry` gates each candidate grid against tier limits for `invalid`, `obscure` (archaic/regional/rare/prefix), `colloquial`, and `specialist` words — rejecting any grid outside the gate and retrying fresh seeds (up to 6/8/16 attempts); a puzzle fails instead of writing a flagged grid when no attempt passes. Grid answers must match the exact DEX headword spelling, including diacritics (a diacritic-folded match such as `CARA` vs `CĂRA` is rejected), and stale cached entries that no longer classify as usable are refreshed. Clue candidates are also rejected for dictionary markup/labels, truncation ellipses, long parenthetical qualifiers, excessive length (>12 words), or verbatim copying from the DEX excerpt, and regenerated in repair rounds. Lookups are throttled politely (`--dex-delay-ms 200`) and cached locally in `.cache/dexonline.json` (gitignored) so each unique word is only fetched once across large batches.
+By default, the pipeline uses the frequency-ranked `ro_freq` wordlist (`min-score` 60/40/40, `word-bias` 3.5/2.5/1.5, `best-of` 12/4/2 across `easy`/`medium`/`hard`) and looks up Romanian dictionary definitions via `dexonline.ro` (`https://dexonline.ro/definitie/<word>/json`). Before calling the LLM, `classifyDexEntry` gates each candidate grid against tier limits for `invalid`, `obscure` (archaic/regional/rare/prefix), `colloquial`, and `specialist` words — rejecting any grid outside the gate and retrying fresh seeds (up to 6/8/16 attempts); a puzzle fails instead of writing a flagged grid when no attempt passes. Grid answers must match the exact DEX headword spelling, including diacritics (a diacritic-folded match such as `CARA` vs `CĂRA` is rejected), and stale cached entries that no longer classify as usable are refreshed. Clue candidates are also rejected for dictionary markup/labels, truncation ellipses, long parenthetical qualifiers, excessive length (>12 words), or verbatim copying from the DEX excerpt, and regenerated in repair rounds. Lookups are throttled politely (`--dex-delay-ms 200`) and cached locally in `.cache/dexonline.json` (gitignored) so each unique word is only fetched once across large batches.
 
 Two grounding modes are supported:
 - `--dex-mode prefetch` *(default)* — Fetches and caches DEX definitions for every word in the puzzle up front and injects clean, deduplicated excerpts (prioritizing `DEX '16`, `DEX '09`, `NODEX`, `DEXI`, `MDN '00`) directly into the prompt. Works with 100% of OpenAI-compatible endpoints in a single LLM request per puzzle.
@@ -134,7 +134,7 @@ Because future puzzles are committed into `web/public/puzzles/` ahead of time, R
 
 1. **Opaque filenames**: Each puzzle is saved at `web/public/puzzles/data/<16-hex-slug>.json` derived from `(key, date, difficulty)` rather than exposing dates or difficulties in filenames.
 2. **Obfuscated payloads & manifest**: Both `web/public/puzzles/index.json` and every puzzle file are stored as `{ "v": 1, "d": "<base64>" }` using a keyed stream cipher with a per-file random IV and integrity checksum. No plaintext grids, answers, clues, or future dates appear in static files.
-3. **Client-side release gating**: `web/src/lib/api.ts` filters the decoded manifest to release dates whose local **02:00** unlock moment has passed and blocks direct URL navigation to locked puzzles until their release day arrives. The landing page always shows all three difficulty cards with an availability snippet (Friday Easy, Saturday Normal, Sunday Hard), and the history calendar is organized around Friday–Sunday weekend cycles.
+3. **Client-side release gating**: `web/src/lib/api.ts` filters the decoded manifest to release dates whose local **02:00** unlock moment has passed and blocks direct URL navigation to locked puzzles until their release day arrives. The landing page always shows all three difficulty cards with an availability snippet (Friday Easy, Saturday Medium, Sunday Hard). Before Friday, it keeps showing the previous weekend's puzzles until all available ones are completed; once completed, it switches to the upcoming weekend. The history calendar is organized around Friday–Sunday weekend cycles.
    - During local development (`pnpm dev`), you can append `?preview=1` to preview scheduled future puzzles, `?reveal=1` (or `?reveal`) to display each answer word after its clue, and `?date=YYYY-MM-DD` to simulate local noon on that ISO date (release gates, active weekend cycle, and archive reflect how the app looks on that day). All dev query parameters are automatically stripped out in production builds.
 4. **Optional custom key**: By default a shared built-in key is used so local generation and deployment work out of the box. If you want to customize it, set `PUZZLE_OBF_KEY` in `.env` when generating and set a GitHub repository variable `PUZZLE_OBF_KEY` (passed as `VITE_PUZZLE_KEY` in `.github/workflows/deploy.yml`).
 

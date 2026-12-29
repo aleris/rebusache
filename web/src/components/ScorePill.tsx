@@ -104,8 +104,8 @@ export const ScorePill: React.FC<ScorePillProps> = ({
       ? `Punctaj final: ${breakdown.earned} din ${breakdown.totalMax} puncte (penalizări: −${breakdown.totalPenalty} pct). Detalii punctaj`
       : `Punctaj final: ${breakdown.earned} din ${breakdown.totalMax} puncte, fără penalizări. Detalii punctaj`
     : breakdown.hasPenalty
-      ? `Punctaj curent: 0 din ${breakdown.currentMax} puncte disponibile (maxim inițial ${breakdown.totalMax} pct, penalizări −${breakdown.totalPenalty} pct). Detalii punctaj`
-      : `Punctaj curent: 0 din ${breakdown.currentMax} puncte disponibile, fără penalizări. Detalii punctaj`;
+      ? `Punctaj curent: ${breakdown.earned} din ${breakdown.currentMax} puncte disponibile (maxim inițial ${breakdown.totalMax} pct, penalizări −${breakdown.totalPenalty} pct). Detalii punctaj`
+      : `Punctaj curent: ${breakdown.earned} din ${breakdown.currentMax} puncte disponibile, fără penalizări. Detalii punctaj`;
 
   const pillClasses = [
     'puzzle-score-pill',
@@ -151,8 +151,8 @@ export const ScorePill: React.FC<ScorePillProps> = ({
             {!breakdown.isCompleted ? (
               <>
                 <div className="score-pop-row">
-                  <span>Punctaj obținut</span>
-                  <span className="score-pop-val">0 pct</span>
+                  <span>Punctaj curent</span>
+                  <span className="score-pop-val">{breakdown.earned} pct</span>
                 </div>
                 <div className="score-pop-row">
                   <span>Maxim inițial (total)</span>

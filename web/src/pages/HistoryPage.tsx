@@ -15,13 +15,13 @@ import {
   formatRoDateLong,
   formatRoMonthYear,
   formatRoWeekendRange,
-  formatRoWeekendShort,
   getLocalIsoDate,
   parseIsoDate,
+  RO_WEEKDAYS_SHORT,
 } from '../lib/romanian';
 import {
-  DIFFICULTY_RELEASE_DAY_RO,
   getActiveCycleFriday,
+  getCycleAnchorFriday,
   getReleaseCutoffDate,
   getRoWeekdayName,
   getScheduledDifficulty,
@@ -43,11 +43,6 @@ function toIsoDate(year: number, monthIndex: number, day: number): string {
   return `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(
     day,
   ).padStart(2, '0')}`;
-}
-
-interface WeekendRow {
-  friday: string;
-  dates: Record<Difficulty, string>;
 }
 
 export const HistoryPage: React.FC = () => {
@@ -73,9 +68,9 @@ export const HistoryPage: React.FC = () => {
   const initializedRef = useRef(false);
 
   useSeo({
-    title: 'Arhivă & istoric de weekend',
+    title: 'Arhivă & istoric de final de săptămână',
     description:
-      'Calendarul weekendurilor de rebus și progresul tău salvat local. Reia sau începe careurile publicate vineri, sâmbătă și duminică pe Rebusache.',
+      'Calendarul finalurilor de săptămână de rebus și progresul tău salvat local. Reia sau începe careurile publicate vineri, sâmbătă și duminică pe Rebusache.',
   });
 
   useEffect(() => {
@@ -111,17 +106,28 @@ export const HistoryPage: React.FC = () => {
   const summary = useMemo(() => computeHistorySummary(savedMap), [savedMap]);
   const activeCycleFriday = getActiveCycleFriday(now);
 
-  const weekendRows = useMemo<WeekendRow[]>(() => {
+  const calendarCells = useMemo(() => {
+    const firstOfMonth = new Date(viewYear, viewMonth, 1);
+    // Monday-first offset: Sun (0) -> 6, Mon (1) -> 0, ...
+    const startOffset = (firstOfMonth.getDay() + 6) % 7;
     const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
-    const rows: WeekendRow[] = [];
-    for (let day = 1; day <= daysInMonth; day++) {
-      const iso = toIsoDate(viewYear, viewMonth, day);
-      if (getScheduledDifficulty(iso) === 'easy') {
-        rows.push({ friday: iso, dates: getWeekendReleaseDates(iso) });
-      }
+    const cells: Array<{ iso: string | null; day: number | null }> = [];
+    for (let i = 0; i < startOffset; i++) {
+      cells.push({ iso: null, day: null });
     }
-    return rows;
+    for (let day = 1; day <= daysInMonth; day++) {
+      cells.push({ iso: toIsoDate(viewYear, viewMonth, day), day });
+    }
+    return cells;
   }, [viewYear, viewMonth]);
+
+  const weekendCount = useMemo(
+    () =>
+      calendarCells.filter(
+        (cell) => cell.iso && getScheduledDifficulty(cell.iso) === 'easy',
+      ).length,
+    [calendarCells],
+  );
 
   const shiftMonth = (delta: number) => {
     const next = new Date(viewYear, viewMonth + delta, 1);
@@ -148,10 +154,40 @@ export const HistoryPage: React.FC = () => {
     };
   };
 
+  const isCycleSelectable = (cycleFriday: string) => {
+    if (cycleFriday === activeCycleFriday) return true;
+    const dates = getWeekendReleaseDates(cycleFriday);
+    return DIFFICULTIES.some(
+      (diff) => getSlotState(dates[diff], diff).available,
+    );
+  };
+
   const selectedDates = useMemo(
     () => (selectedFriday ? getWeekendReleaseDates(selectedFriday) : null),
     [selectedFriday],
   );
+
+  // Visible cells of the selected weekend form one contiguous range (Fri-Sun
+  // never wraps in a Monday-first week row). Used to draw a single frame.
+  const selectedFrame = useMemo(() => {
+    if (!selectedFriday) return null;
+    let first = -1;
+    let last = -1;
+    calendarCells.forEach((cell, idx) => {
+      if (!cell.iso || !getScheduledDifficulty(cell.iso)) return;
+      if (getCycleAnchorFriday(cell.iso) !== selectedFriday) return;
+      if (first === -1) first = idx;
+      last = idx;
+    });
+    if (first === -1) return null;
+    const row = Math.floor(first / 7);
+    if (row !== Math.floor(last / 7)) return null;
+    return {
+      row: row + 1,
+      colStart: (first % 7) + 1,
+      colEnd: ((last % 7) + 1) + 1,
+    };
+  }, [calendarCells, selectedFriday]);
 
   const selectedPoints = useMemo(() => {
     if (!selectedDates) return { earned: 0, max: 0 };
@@ -193,16 +229,13 @@ export const HistoryPage: React.FC = () => {
 
         <section className="history-intro">
           <div className="news-section-kicker">
-            Arhiva Weekendurilor · Progresul Tău
+            Arhiva Finalurilor de Săptămână · Progresul Tău
           </div>
           <h1 className="history-headline">
-            Calendarul weekendurilor și rezolvările tale
+            Calendarul rezolvărilor tale
           </h1>
           <p className="history-deck">
-            Alege un weekend din calendar pentru a relua sau începe careurile
-            publicate vineri (Ușor), sâmbătă (Normal) și duminică (Greu), fiecare
-            la ora {RELEASE_TIME_LABEL}. Progresul este păstrat automat pe acest
-            dispozitiv.
+            Alege o săptămână pentru a vedea careurile publicate.
           </p>
         </section>
 
@@ -235,7 +268,7 @@ export const HistoryPage: React.FC = () => {
                   {summary.activeWeekends}
                 </span>
                 <span className="news-index-label">
-                  Weekenduri cu careuri finalizate
+                  Săptămâni unde ai careuri finalizate
                 </span>
               </div>
             </section>
@@ -243,7 +276,7 @@ export const HistoryPage: React.FC = () => {
             <FleuronDivider className="news-fleuron" />
 
             <div className="history-grid">
-              <section className="calendar-card" aria-label="Calendarul weekendurilor">
+              <section className="calendar-card" aria-label="Calendarul finalurilor de săptămână">
                 <div className="calendar-header">
                   <button
                     type="button"
@@ -258,8 +291,10 @@ export const HistoryPage: React.FC = () => {
                       {formatRoMonthYear(viewYear, viewMonth)}
                     </h2>
                     <span className="calendar-month-note">
-                      {weekendRows.length}{' '}
-                      {weekendRows.length === 1 ? 'weekend' : 'weekenduri'}
+                      {weekendCount}{' '}
+                      {weekendCount === 1
+                        ? 'final de săptămână'
+                        : 'finaluri de săptămână'}
                     </span>
                   </div>
                   <button
@@ -272,127 +307,118 @@ export const HistoryPage: React.FC = () => {
                   </button>
                 </div>
 
-                <div className="weekend-calendar" role="grid">
-                  <div className="weekend-calendar-head" role="row">
-                    <div className="weekend-heading weekend-heading-cycle" role="columnheader">
-                      Weekend
+                <div className="calendar-weekdays">
+                  {RO_WEEKDAYS_SHORT.map((wd) => (
+                    <div key={wd} className="calendar-weekday">
+                      {wd}
                     </div>
-                    {DIFFICULTIES.map((diff) => (
+                  ))}
+                </div>
+
+                <div className="calendar-days">
+                  {selectedFrame && (
+                    <>
                       <div
-                        key={diff}
-                        className="weekend-heading"
-                        role="columnheader"
-                      >
-                        <span className="weekend-heading-day">
-                          {DIFFICULTY_RELEASE_DAY_RO[diff]}
-                        </span>
-                        <span className="weekend-heading-diff">
-                          {DIFFICULTY_CONFIG[diff].label}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="weekend-calendar-rows">
-                    {weekendRows.map((row) => {
-                      const rowSlots = DIFFICULTIES.map((diff) => {
-                        const date = row.dates[diff];
-                        return {
-                          diff,
-                          date,
-                          day: parseIsoDate(date)?.day ?? 0,
-                          ...getSlotState(date, diff),
-                        };
-                      });
-                      const rowSelectable = rowSlots.some(
-                        (slot) => slot.available,
-                      );
-                      const rowIsActive = row.friday === activeCycleFriday;
-                      const rowIsSelected = row.friday === selectedFriday;
-                      const rowHasToday = rowSlots.some(
-                        (slot) => slot.date === todayIso,
-                      );
-
+                        className="calendar-selection-tint"
+                        aria-hidden="true"
+                        style={{
+                          gridRow: selectedFrame.row,
+                          gridColumn: `${selectedFrame.colStart} / ${selectedFrame.colEnd}`,
+                        }}
+                      />
+                      <div
+                        className="calendar-selection-frame"
+                        aria-hidden="true"
+                        style={{
+                          gridRow: selectedFrame.row,
+                          gridColumn: `${selectedFrame.colStart} / ${selectedFrame.colEnd}`,
+                        }}
+                      />
+                    </>
+                  )}
+                  {calendarCells.map((cell, idx) => {
+                    const gridStyle = {
+                      gridRow: Math.floor(idx / 7) + 1,
+                      gridColumn: (idx % 7) + 1,
+                    };
+                    if (!cell.iso || cell.day === null) {
                       return (
                         <div
-                          key={row.friday}
-                          className={`weekend-calendar-row ${
-                            rowIsSelected ? 'selected' : ''
-                          } ${rowIsActive ? 'current' : ''} ${
-                            rowHasToday ? 'has-today' : ''
-                          }`}
-                          role="row"
+                          key={`e-${idx}`}
+                          className="calendar-day empty"
+                          style={gridStyle}
+                        />
+                      );
+                    }
+
+                    const difficulty = getScheduledDifficulty(cell.iso);
+                    if (!difficulty) {
+                      return (
+                        <div
+                          key={cell.iso}
+                          className="calendar-day inert"
+                          aria-hidden="true"
+                          style={gridStyle}
                         >
-                          <div className="weekend-row-label" role="rowheader">
-                            <span className="weekend-row-range">
-                              {formatRoWeekendShort(row.friday)}
-                            </span>
-                            {rowIsActive && (
-                              <span className="weekend-row-current">
-                                Acum
-                              </span>
-                            )}
-                          </div>
-
-                          {rowSlots.map((slot) => {
-                            const cfg = DIFFICULTY_CONFIG[slot.diff];
-                            const stateLabel = !slot.released
-                              ? 'Blocat'
-                              : slot.available && slot.isDone
-                                ? 'Rezolvat'
-                                : slot.available && slot.inProgress
-                                  ? 'În lucru'
-                                  : slot.available
-                                    ? 'Neînceput'
-                                    : 'Indisponibil';
-                            const cellClasses = [
-                              'weekend-cell',
-                              slot.available ? 'available' : 'unavailable',
-                              !slot.released ? 'locked' : '',
-                              slot.available && slot.isDone ? 'done' : '',
-                              slot.available && slot.inProgress
-                                ? 'progress'
-                                : '',
-                              slot.date === todayIso ? 'today' : '',
-                              rowIsSelected ? 'selected' : '',
-                            ]
-                              .filter(Boolean)
-                              .join(' ');
-
-                            return (
-                              <button
-                                key={slot.diff}
-                                type="button"
-                                role="gridcell"
-                                disabled={!rowSelectable && !rowIsActive}
-                                className={cellClasses}
-                                aria-pressed={rowIsSelected}
-                                onClick={() => setSelectedFriday(row.friday)}
-                              >
-                                <span className="weekend-cell-head">
-                                  <span className="weekend-cell-day">
-                                    {slot.day}
-                                  </span>
-                                  {slot.date === todayIso && (
-                                    <span className="weekend-cell-today">
-                                      Azi
-                                    </span>
-                                  )}
-                                </span>
-                                <span className="weekend-cell-diff">
-                                  {cfg.shortLabel}
-                                </span>
-                                <span className="weekend-cell-state">
-                                  {!slot.released && <Lock size={10} />}
-                                  {stateLabel}
-                                </span>
-                              </button>
-                            );
-                          })}
+                          <span className="calendar-day-num">{cell.day}</span>
                         </div>
                       );
-                    })}
-                  </div>
+                    }
+
+                    const slot = getSlotState(cell.iso, difficulty);
+                    const cellCycleFriday = getCycleAnchorFriday(cell.iso);
+                    const selectable = isCycleSelectable(cellCycleFriday);
+                    const isSelected = cellCycleFriday === selectedFriday;
+                    const isToday = cell.iso === todayIso;
+                    const stateLabel = !slot.released
+                      ? 'Blocat'
+                      : slot.available && slot.isDone
+                        ? 'Rezolvat'
+                        : slot.available && slot.inProgress
+                          ? 'În lucru'
+                          : slot.available
+                            ? 'Neînceput'
+                            : 'Indisponibil';
+                    const cellClasses = [
+                      'calendar-day',
+                      'playing',
+                      slot.available ? 'available' : 'unavailable',
+                      !slot.released ? 'locked' : '',
+                      slot.available && slot.isDone ? 'done' : '',
+                      slot.available && slot.inProgress ? 'progress' : '',
+                      isSelected ? 'selected' : '',
+                      isToday ? 'today' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ');
+
+                    return (
+                      <button
+                        key={cell.iso}
+                        type="button"
+                        disabled={!selectable}
+                        className={cellClasses}
+                        style={gridStyle}
+                        aria-pressed={isSelected}
+                        aria-label={`${formatRoDateLong(cell.iso)}, ${
+                          DIFFICULTY_CONFIG[difficulty].label
+                        }: ${stateLabel}`}
+                        onClick={() => setSelectedFriday(cellCycleFriday)}
+                      >
+                        {isToday && (
+                          <span className="calendar-today-tag">Azi</span>
+                        )}
+                        <span className="calendar-day-num">{cell.day}</span>
+                        <span className="calendar-day-diff">
+                          {DIFFICULTY_CONFIG[difficulty].shortLabel}
+                        </span>
+                        <span className="calendar-day-state">
+                          {!slot.released && <Lock size={9} />}
+                          {stateLabel}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
 
                 <div className="calendar-legend">
@@ -415,26 +441,23 @@ export const HistoryPage: React.FC = () => {
                 className={`day-detail-card ${
                   selectedHasToday || selectedIsActive ? 'is-today' : ''
                 }`}
-                aria-label="Weekendul selectat"
+                aria-label="Săptămâna selectată"
               >
                 <div className="day-detail-kicker">
-                  Weekendul selectat
-                  {selectedHasToday && (
-                    <span className="day-today-tag">Azi</span>
-                  )}
-                  {selectedIsActive && !selectedHasToday && (
-                    <span className="day-today-tag">Acum</span>
+                  Săptămâna selectată
+                  {selectedIsActive && (
+                    <span className="day-today-tag">Curentă</span>
                   )}
                 </div>
                 <h2 className="day-detail-title">
                   {selectedFriday
                     ? formatRoWeekendRange(selectedFriday)
-                    : 'Selectează un weekend'}
+                    : 'Selectează o săptămână'}
                 </h2>
                 {selectedDates && (
                   <div className="day-detail-points">
                     <span className="day-detail-points-label">
-                      Punctaj total weekend
+                      Punctajul săptămânii
                     </span>
                     <span className="day-detail-points-value">
                       {selectedPoints.earned} / {selectedPoints.max} pct
@@ -448,7 +471,7 @@ export const HistoryPage: React.FC = () => {
                   </div>
                 ) : !selectedDates ? (
                   <div className="day-detail-empty">
-                    Nu există rebusuri publicate pentru acest weekend.
+                    Nu există rebusuri publicate pentru această săptămână.
                   </div>
                 ) : (
                   <div className="day-puzzle-list">
@@ -478,7 +501,6 @@ export const HistoryPage: React.FC = () => {
                             </div>
                             <div className="day-puzzle-release">
                               {getRoWeekdayName(date)}, {formatRoDateLong(date)}{' '}
-                              · de la {RELEASE_TIME_LABEL}
                             </div>
                             <div className="news-edition-meta">
                               {slot.available && slot.info
@@ -486,8 +508,8 @@ export const HistoryPage: React.FC = () => {
                                 : !slot.released
                                   ? `Se deschide ${getRoWeekdayName(
                                       date,
-                                    )} la ora ${RELEASE_TIME_LABEL}`
-                                  : 'Indisponibil pentru acest weekend'}
+                                    )}`
+                                  : 'Indisponibil pentru această săptămână'}
                             </div>
                           </div>
 
@@ -552,7 +574,7 @@ export const HistoryPage: React.FC = () => {
         )}
 
         <footer className="news-colophon">
-          <span>REBUSACHE · GAZETĂ DE WEEKEND</span>
+          <span>REBUSACHE · GAZETĂ DE CAREURI REBUS</span>
           <span>ARHIVĂ SALVATĂ LOCAL · ROMÂNIA</span>
         </footer>
       </article>

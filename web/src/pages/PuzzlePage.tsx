@@ -118,7 +118,7 @@ export const PuzzlePage: React.FC = () => {
       : `Rebus ${difficultyLabel.toLowerCase()}`,
     description: seoDateLabel
       ? `Rezolvă rebusul din ${seoDateLabel}, nivel ${difficultyLabel.toLowerCase()}, în limba română: indicii, diacritice, punctaj și salvare automată.`
-      : `Rezolvă rebusul de weekend în limba română, nivel ${difficultyLabel.toLowerCase()}: indicii, diacritice, punctaj și salvare automată.`,
+      : `Rezolvă rebusul de final de săptămână în limba română, nivel ${difficultyLabel.toLowerCase()}: indicii, diacritice, punctaj și salvare automată.`,
   });
 
   const toastTimerRef = useRef<number | null>(null);
@@ -1146,8 +1146,8 @@ export const PuzzlePage: React.FC = () => {
 
   const nextDifficulty: Difficulty | null =
     difficulty === 'easy'
-      ? 'normal'
-      : difficulty === 'normal'
+      ? 'medium'
+      : difficulty === 'medium'
         ? 'hard'
         : null;
 
@@ -1208,7 +1208,7 @@ export const PuzzlePage: React.FC = () => {
                   ariaLabel="Meniu navigare"
                   onDismiss={handleDismissMenu}
                 >
-                  <div className="popover-section-title">Ediția de weekend</div>
+                  <div className="popover-section-title">Ediția de final de săptămână</div>
                   {DIFFICULTIES.map((diff, idx) => {
                     const isCurrent = diff === difficulty;
                     const targetDate = getReleaseDateForDifficulty(

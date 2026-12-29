@@ -157,23 +157,6 @@ export function formatRoWeekendRange(fridayIso: string): string {
   return `${friday.day} ${fridayMonth} ${friday.year} – ${sunday.day} ${sundayMonth} ${sunday.year}`;
 }
 
-/** Compact weekend range for calendar rows, e.g. "29–31 ian". */
-export function formatRoWeekendShort(fridayIso: string): string {
-  const friday = parseIsoDate(fridayIso);
-  if (!friday) return fridayIso;
-  const sunday = parseIsoDate(addDaysToIso(fridayIso, 2));
-  if (!sunday) return fridayIso;
-  const fridayMonth =
-    RO_MONTHS_SHORT[friday.month - 1] ?? String(friday.month);
-  const sundayMonth =
-    RO_MONTHS_SHORT[sunday.month - 1] ?? String(sunday.month);
-
-  if (friday.month === sunday.month && friday.year === sunday.year) {
-    return `${friday.day}–${sunday.day} ${fridayMonth}`;
-  }
-  return `${friday.day} ${fridayMonth} – ${sunday.day} ${sundayMonth}`;
-}
-
 export function formatRoMonthYear(year: number, monthIndex: number): string {
   const name = RO_MONTHS[monthIndex] ?? '';
   return `${name.charAt(0).toUpperCase()}${name.slice(1)} ${year}`;

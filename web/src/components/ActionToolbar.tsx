@@ -190,22 +190,6 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
           )}
         </div>
 
-        {/* Draft toggle / mark */}
-        <button
-          type="button"
-          className={`news-btn ${draftMode ? 'active' : ''}`}
-          aria-pressed={draftMode}
-          title="Marchează litera curentă ca ciornă sau scrie în mod ciornă (tasta .)"
-          onClick={() => {
-            onCloseMenu();
-            onToggleDraft();
-          }}
-        >
-          <Pencil size={12.5} strokeWidth={2.1} />
-          <span>Ciornă</span>
-          <kbd className="btn-kbd">.</kbd>
-        </button>
-
         {/* Clear menu */}
         <div className="action-group" data-menu-root>
           <button
@@ -258,6 +242,23 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
             </PopupMenu>
           )}
         </div>
+
+        {/* Draft toggle / mark */}
+        <button
+          type="button"
+          className={`news-btn ${draftMode ? 'active' : ''}`}
+          aria-pressed={draftMode}
+          title="Marchează litera curentă ca ciornă sau scrie în mod ciornă (tasta .)"
+          onClick={() => {
+            onCloseMenu();
+            onToggleDraft();
+          }}
+        >
+          <Pencil size={12.5} strokeWidth={2.1} />
+          <span>Ciornă</span>
+          <kbd className="btn-kbd">.</kbd>
+        </button>
+
       </div>
 
       {/* Romanian diacritics quick-insert */}

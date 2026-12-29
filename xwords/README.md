@@ -27,13 +27,13 @@ cargo build --release
   --seed 20261226 \
   -f json -l
 
-# Normal daily puzzle (8x8 procedural grid)
+# Medium daily puzzle (8x8 procedural grid)
 ./target/release/xwords \
   --generate 8x8 \
   -w ro_freq --min-score 40 --word-bias 2.5 --best-of 6 \
   --seed 20261226 \
   --attempt-time 4 --max-time 45 \
-  -f json -o normal.json -l
+  -f json -o medium.json -l
 
 # Hard daily puzzle (11x11 procedural grid)
 ./target/release/xwords \

@@ -122,7 +122,7 @@ export const DifficultyGridEmblem: React.FC<{
         [3, 0],
       ],
     },
-    normal: {
+    medium: {
       size: 5,
       blocks: [
         [0, 4],
@@ -194,60 +194,68 @@ export const DifficultyGridEmblem: React.FC<{
 
 /** Circular rubber-ink vintage stamp for the front page lead */
 export const EditionStamp: React.FC<{ label?: string; className?: string }> = ({
-  label = 'EDIȚIA DE WEEKEND',
+  label = 'EDIȚIE SPECIALĂ',
   className,
-}) => (
-  <svg
-    className={className}
-    viewBox="0 0 88 88"
-    width="82"
-    height="82"
-    fill="none"
-    aria-hidden="true"
-  >
-    <circle cx="44" cy="44" r="40" stroke="currentColor" strokeWidth="1.8" strokeDasharray="3 2" />
-    <circle cx="44" cy="44" r="35" stroke="currentColor" strokeWidth="1.1" />
-    <circle cx="44" cy="44" r="24" stroke="currentColor" strokeWidth="0.8" opacity="0.6" />
-    <path
-      d="M19 44 H69"
-      stroke="currentColor"
-      strokeWidth="0.9"
-      opacity="0.35"
-    />
-    <text
-      x="44"
-      y="37"
-      textAnchor="middle"
-      fontSize="7.5"
-      fontWeight="700"
-      letterSpacing="1.2"
-      fontFamily="var(--font-body)"
-      fill="currentColor"
+}) => {
+  const [firstLine, secondLine] = label.split('\n');
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 88 88"
+      width="82"
+      height="82"
+      fill="none"
+      aria-hidden="true"
     >
-      {label}
-    </text>
-    <text
-      x="44"
-      y="50"
-      textAnchor="middle"
-      fontSize="11"
-      fontWeight="900"
-      fontFamily="var(--font-news-title)"
-      fill="currentColor"
-    >
-      RO
-    </text>
-    <text
-      x="44"
-      y="61"
-      textAnchor="middle"
-      fontSize="6.5"
-      fontWeight="700"
-      letterSpacing="1"
-      fontFamily="var(--font-body)"
-      fill="currentColor"
-    >
-      ★ ZILNIC ★
-    </text>
-  </svg>
-);
+      <circle cx="44" cy="44" r="40" stroke="currentColor" strokeWidth="1.8" strokeDasharray="3 2" />
+      <circle cx="44" cy="44" r="35" stroke="currentColor" strokeWidth="1.1" />
+      <circle cx="44" cy="44" r="24" stroke="currentColor" strokeWidth="0.8" opacity="0.6" />
+      <path
+        d="M19 44 H69"
+        stroke="currentColor"
+        strokeWidth="0.9"
+        opacity="0.35"
+      />
+      <text
+        x="44"
+        y={secondLine ? 31 : 37}
+        textAnchor="middle"
+        fontSize="6.8"
+        fontWeight="700"
+        letterSpacing="0.35"
+        fontFamily="var(--font-body)"
+        fill="currentColor"
+      >
+        <tspan x="44">{firstLine}</tspan>
+        {secondLine && (
+          <tspan x="44" dy="7">
+            {secondLine}
+          </tspan>
+        )}
+      </text>
+      <text
+        x="44"
+        y="50"
+        textAnchor="middle"
+        fontSize="11"
+        fontWeight="900"
+        fontFamily="var(--font-news-title)"
+        fill="currentColor"
+      >
+        RO
+      </text>
+      <text
+        x="44"
+        y="61"
+        textAnchor="middle"
+        fontSize="5.8"
+        fontWeight="700"
+        letterSpacing="0.35"
+        fontFamily="var(--font-body)"
+        fill="currentColor"
+      >
+        ★ SĂPTĂMÂNAL ★
+      </text>
+    </svg>
+  );
+};

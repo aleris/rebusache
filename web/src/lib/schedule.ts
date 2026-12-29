@@ -7,13 +7,13 @@ export const RELEASE_TIME_LABEL = '02:00';
 
 const WEEKDAY_TO_DIFFICULTY: Record<number, Difficulty> = {
   5: 'easy',
-  6: 'normal',
+  6: 'medium',
   0: 'hard',
 };
 
 const RELEASE_DAY_OFFSET: Record<Difficulty, number> = {
   easy: 0,
-  normal: 1,
+  medium: 1,
   hard: 2,
 };
 
@@ -29,7 +29,7 @@ const RO_WEEKDAYS_LONG = [
 
 export const DIFFICULTY_RELEASE_DAY_RO: Record<Difficulty, string> = {
   easy: 'vineri',
-  normal: 'sâmbătă',
+  medium: 'sâmbătă',
   hard: 'duminică',
 };
 
@@ -67,7 +67,7 @@ export function getWeekendReleaseDates(
 ): Record<Difficulty, string> {
   return {
     easy: cycleFridayIso,
-    normal: addIsoDays(cycleFridayIso, 1),
+    medium: addIsoDays(cycleFridayIso, 1),
     hard: addIsoDays(cycleFridayIso, 2),
   };
 }
@@ -107,6 +107,53 @@ export function isPuzzleReleased(
   return Boolean(releaseAt && now.getTime() >= releaseAt.getTime());
 }
 
+/** Status line for a puzzle button: "Deschis" or the relative wait ("mâine", "poimâine", ...). */
+export function getRelativeReleaseStatus(
+  dateIso: string,
+  now: Date = getEffectiveNow(),
+): string {
+  if (isPuzzleReleased(dateIso, now)) return 'Deschis';
+  const today = parseIsoDate(getLocalIsoDate(now));
+  const target = parseIsoDate(dateIso);
+  if (!today || !target) return `Se deschide ${getRoWeekdayName(dateIso)}`;
+  const days = Math.round(
+    (Date.UTC(target.year, target.month - 1, target.day) -
+      Date.UTC(today.year, today.month - 1, today.day)) /
+      86_400_000,
+  );
+  if (days <= 0) return `Se deschide astăzi la ${RELEASE_TIME_LABEL}`;
+  if (days === 1) return 'Se deschide mâine';
+  if (days === 2) return 'Se deschide poimâine';
+  return `Se deschide în ${days} zile`;
+}
+
+/** True from Friday 02:00 through Sunday, when the weekend puzzles are being released. */
+export function isPuzzleReleasePeriod(now: Date = getEffectiveNow()): boolean {
+  const weekday = now.getDay();
+  if (weekday === 5) return now.getHours() >= RELEASE_HOUR;
+  return weekday === 6 || weekday === 0;
+}
+
+export interface NextPuzzleRelease {
+  date: string;
+  difficulty: Difficulty;
+  daysUntil: number;
+}
+
+/** Next scheduled puzzle that has not unlocked yet. */
+export function getNextPuzzleRelease(
+  now: Date = getEffectiveNow(),
+): NextPuzzleRelease | null {
+  const today = getLocalIsoDate(now);
+  for (let offset = 0; offset <= 7; offset++) {
+    const date = addIsoDays(today, offset);
+    const difficulty = getScheduledDifficulty(date);
+    if (!difficulty || isPuzzleReleased(date, now)) continue;
+    return { date, difficulty, daysUntil: offset };
+  }
+  return null;
+}
+
 /**
  * Latest date whose 02:00 release moment has passed. Used to gate the manifest:
  * a puzzle dated D is hidden until local D 02:00.
@@ -114,6 +161,16 @@ export function isPuzzleReleased(
 export function getReleaseCutoffDate(now: Date = getEffectiveNow()): string {
   const today = getLocalIsoDate(now);
   return now.getHours() >= RELEASE_HOUR ? today : addIsoDays(today, -1);
+}
+
+/**
+ * Friday anchor of the Monday-based week containing `now`.
+ * Monday-Thursday point to the upcoming Friday; Friday-Sunday point to this week's Friday.
+ */
+export function getWeekCycleFriday(now: Date = getEffectiveNow()): string {
+  const today = getLocalIsoDate(now);
+  const weekday = now.getDay();
+  return addIsoDays(today, weekday === 0 ? -2 : 5 - weekday);
 }
 
 /**
@@ -136,16 +193,18 @@ export function getRoWeekdayName(dateIso: string): string {
   return weekday === null ? '' : RO_WEEKDAYS_LONG[weekday] ?? '';
 }
 
-export function getIsoWeekNumber(iso: string): number {
-  const parsed = parseIsoDate(iso);
-  if (!parsed) return 1;
-  const date = new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day));
-  const dayNumber = date.getUTCDay() || 7;
-  date.setUTCDate(date.getUTCDate() + 4 - dayNumber);
-  const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
-  return Math.ceil(
-    ((date.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7,
-  );
+/** Friday anchor of the first published weekend (25–27 Dec 2026). Issue numbering starts at 1 here. */
+const EDITION_SERIES_START_FRIDAY = '2026-12-25';
+
+/** Sequential issue number for a weekend cycle, counted from the first published weekend. */
+export function getEditionNumber(cycleFridayIso: string): number {
+  const start = parseIsoDate(EDITION_SERIES_START_FRIDAY);
+  const cycle = parseIsoDate(cycleFridayIso);
+  if (!start || !cycle) return 1;
+  const startUtc = Date.UTC(start.year, start.month - 1, start.day);
+  const cycleUtc = Date.UTC(cycle.year, cycle.month - 1, cycle.day);
+  const weekDiff = Math.floor((cycleUtc - startUtc) / (7 * 86_400_000));
+  return Math.max(1, weekDiff + 1);
 }
 
 export function hasCycleEntries(

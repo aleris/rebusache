@@ -1,4 +1,4 @@
-export type Difficulty = 'easy' | 'normal' | 'hard';
+export type Difficulty = 'easy' | 'medium' | 'hard';
 export type Direction = 'across' | 'down';
 
 export type CellStatus = 'normal' | 'draft' | 'correct' | 'wrong' | 'revealed';
