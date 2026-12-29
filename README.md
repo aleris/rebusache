@@ -170,6 +170,21 @@ The production domain is **https://rebusache.ro/**.
 
 ---
 
+## Publishing via Cloudflare Workers (Wrangler)
+
+`web/wrangler.jsonc` deploys the Vite build output (`web/dist`) as a static-assets Worker with SPA fallback.
+
+```bash
+cd web
+pnpm install
+pnpm exec wrangler login   # first time only
+pnpm deploy                # build + deploy to <name>.<subdomain>.workers.dev
+```
+
+If you use a custom obfuscation key (`PUZZLE_OBF_KEY`), set `VITE_PUZZLE_KEY` in `web/.env.local` (or the shell environment) before `pnpm deploy`. To bind the custom domain `rebusache.ro`, uncomment the `routes` entry in `web/wrangler.jsonc` once the domain's zone is active in your Cloudflare account.
+
+---
+
 ## Publishing via GitHub Actions
 
 `.github/workflows/deploy.yml` builds `web/` and deploys `web/dist` to GitHub Pages automatically on every push to `main` (and via manual **Run workflow** dispatch).

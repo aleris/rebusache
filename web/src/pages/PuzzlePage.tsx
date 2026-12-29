@@ -1078,7 +1078,7 @@ export const PuzzlePage: React.FC = () => {
       if (code === 'Digit2' && !e.shiftKey) {
         e.preventDefault();
         setOpenMenu(null);
-        jumpToDifficulty('normal');
+        jumpToDifficulty('medium');
         return;
       }
       if (code === 'Digit3' && !e.shiftKey) {

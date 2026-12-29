@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "rebusache",
+  "compatibility_date": "2026-12-17",
+  "assets": {
+    // Vite build output (web/dist).
+    "directory": "./dist",
+    // Serve index.html for unknown paths so deep links keep working.
+    "not_found_handling": "single-page-application"
+  }
+  // To bind the custom domain once rebusache.ro is a zone in your Cloudflare
+  // account, uncomment the line below:
+  // "routes": [{ "pattern": "rebusache.ro", "custom_domain": true }]
+}
