@@ -468,7 +468,12 @@ export const HistoryPage: React.FC = () => {
                           </span>
                           {!slot.released && (
                             <span className="calendar-tooltip" role="tooltip">
-                              {getReleaseTooltipText(cell.iso, now)}
+                              <span className="calendar-tooltip-title">
+                                Nepublicat
+                              </span>
+                              <span className="calendar-tooltip-text">
+                                {getReleaseTooltipText(cell.iso, now)}
+                              </span>
                             </span>
                           )}
                         </button>
