@@ -184,7 +184,7 @@ pnpm deploy                # build + deploy to <name>.<subdomain>.workers.dev
 For automatic deploys from GitHub in the Cloudflare dashboard, connect the repo and set:
 
 - **Root directory**: `/web`
-- **Build command**: `pnpm build`
+- **Build command**: None (Wrangler's `build.command` in `web/wrangler.jsonc` runs `pnpm build` during deploy)
 - **Deploy command**: `npx wrangler deploy`
 
 `web/pnpm-workspace.yaml` includes `packages: ['.']` so Cloudflare's pnpm 9 build environment can install the project.

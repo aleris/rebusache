@@ -2,6 +2,10 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "rebusache",
   "compatibility_date": "2026-12-17",
+  // Run the Vite build before every deploy (including `wrangler dev`).
+  "build": {
+    "command": "pnpm build"
+  },
   "assets": {
     // Vite build output (web/dist).
     "directory": "./dist",
