@@ -215,6 +215,11 @@ export const CrosswordGrid: React.FC<CrosswordGridProps> = ({
                       onHoverCell(null);
                     }
                   }}
+                  onPointerMove={(e) => {
+                    if (e.pointerType !== 'touch') {
+                      onHoverCell(null);
+                    }
+                  }}
                 />
               );
             }
@@ -249,6 +254,11 @@ export const CrosswordGrid: React.FC<CrosswordGridProps> = ({
                 role="gridcell"
                 aria-selected={isActive}
                 onPointerEnter={(e) => {
+                  if (e.pointerType !== 'touch') {
+                    onHoverCell({ row: cell.row, col: cell.col });
+                  }
+                }}
+                onPointerMove={(e) => {
                   if (e.pointerType !== 'touch') {
                     onHoverCell({ row: cell.row, col: cell.col });
                   }

@@ -91,6 +91,11 @@ export const CluesPanel: React.FC<CluesPanelProps> = ({
                     onHoverWord(word.key);
                   }
                 }}
+                onPointerMove={(e) => {
+                  if (e.pointerType !== 'touch') {
+                    onHoverWord(word.key);
+                  }
+                }}
               >
                 <span className="clue-num">{word.number}.</span>
                 <span className="clue-body">
@@ -114,6 +119,11 @@ export const CluesPanel: React.FC<CluesPanelProps> = ({
                   aria-label={`Deschide „${word.answer}” pe dexonline`}
                   title="Vezi definiția pe dexonline"
                   onPointerEnter={(e) => {
+                    if (e.pointerType !== 'touch') {
+                      onHoverWord(word.key);
+                    }
+                  }}
+                  onPointerMove={(e) => {
                     if (e.pointerType !== 'touch') {
                       onHoverWord(word.key);
                     }

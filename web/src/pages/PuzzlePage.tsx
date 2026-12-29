@@ -104,6 +104,7 @@ export const PuzzlePage: React.FC = () => {
   const [direction, setDirection] = useState<Direction>('across');
   const [draftMode, setDraftMode] = useState<boolean>(false);
   const [hoverTarget, setHoverTarget] = useState<HoverTarget>(null);
+  const [hoverSuppressed, setHoverSuppressed] = useState<boolean>(false);
   const [focusTrigger, setFocusTrigger] = useState<number>(0);
   const [openMenu, setOpenMenu] = useState<PuzzleMenuId>(null);
   const [showHelp, setShowHelp] = useState<boolean>(false);
@@ -180,6 +181,7 @@ export const PuzzlePage: React.FC = () => {
     setToast(null);
     setOpenMenu(null);
     setHoverTarget(null);
+    setHoverSuppressed(false);
 
     const load = async () => {
       try {
@@ -331,25 +333,28 @@ export const PuzzlePage: React.FC = () => {
   const activeWord: IndexedWord | undefined =
     model && activeWordKey ? model.wordsByKey[activeWordKey] : undefined;
 
+  const activeHoverTarget = hoverSuppressed ? null : hoverTarget;
+
   const hoveredWordKeys = useMemo(() => {
     const keys = new Set<string>();
-    if (!model || !hoverTarget) return keys;
-    if (hoverTarget.source === 'clue') {
-      if (model.wordsByKey[hoverTarget.wordKey]) {
-        keys.add(hoverTarget.wordKey);
+    if (!model || !activeHoverTarget) return keys;
+    if (activeHoverTarget.source === 'clue') {
+      if (model.wordsByKey[activeHoverTarget.wordKey]) {
+        keys.add(activeHoverTarget.wordKey);
       }
     } else {
-      const cell = model.cells[hoverTarget.cell.row]?.[hoverTarget.cell.col];
+      const cell =
+        model.cells[activeHoverTarget.cell.row]?.[activeHoverTarget.cell.col];
       if (cell && !cell.isBlock) {
         if (cell.acrossWordKey) keys.add(cell.acrossWordKey);
         if (cell.downWordKey) keys.add(cell.downWordKey);
       }
     }
     return keys;
-  }, [hoverTarget, model]);
+  }, [activeHoverTarget, model]);
 
   const hoveredCell =
-    hoverTarget?.source === 'grid' ? hoverTarget.cell : null;
+    activeHoverTarget?.source === 'grid' ? activeHoverTarget.cell : null;
 
   const handleHoverCell = useCallback((coord: CellCoord | null) => {
     setHoverTarget((prev) => {
@@ -961,9 +966,25 @@ export const PuzzlePage: React.FC = () => {
     refocusGrid();
   }, [model, refocusGrid, savedState, showToast, updateState]);
 
+  // Hide hover highlights while typing or navigating from the keyboard,
+  // and restore them as soon as the mouse moves again.
+  useEffect(() => {
+    const onPointerMove = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
+      setHoverSuppressed(false);
+    };
+    window.addEventListener('pointermove', onPointerMove);
+    return () => window.removeEventListener('pointermove', onPointerMove);
+  }, []);
+
   // Global keyboard shortcuts for menus, actions, and navigation
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (!['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) {
+        setHoverSuppressed(true);
+        setHoverTarget(null);
+      }
+
       if (e.key === 'Escape') {
         if (showHelp) {
           setShowHelp(false);
