@@ -1,3 +1,4 @@
+import rawPuzzleIndex from 'virtual:puzzle-index';
 import type { Difficulty, PuzzleData, PuzzleManifest } from '../types/puzzle';
 import { getEffectiveNow, isDevPreviewEnabled } from './devParams';
 import { decodeManifest, decodePuzzle, puzzleFilePath } from './puzzleCodec';
@@ -27,14 +28,9 @@ function assetUrl(relativePath: string): string {
   return `${normalizedBase}${relativePath.replace(/^\/+/, '')}`;
 }
 
-async function fetchRawManifest(): Promise<PuzzleManifest> {
+function getRawManifest(): PuzzleManifest {
   if (rawManifestCache) return rawManifestCache;
-  const res = await fetch(assetUrl('puzzles/index.json'));
-  if (!res.ok) {
-    throw new Error(`Nu s-a putut încărca indexul rebusurilor (${res.status}).`);
-  }
-  const raw = (await res.json()) as unknown;
-  const decoded = decodeManifest(raw, getCodecKey());
+  const decoded = decodeManifest(rawPuzzleIndex, getCodecKey());
   rawManifestCache = decoded;
   return decoded;
 }
@@ -67,7 +63,7 @@ function filterManifestForRelease(
   };
 }
 
-export async function fetchManifest(now: Date = getEffectiveNow()): Promise<PuzzleManifest> {
+export function getManifestSync(now: Date = getEffectiveNow()): PuzzleManifest {
   const cutoffDate = getReleaseCutoffDate(now);
   const includeFuture = isDevPreviewEnabled();
 
@@ -79,9 +75,8 @@ export async function fetchManifest(now: Date = getEffectiveNow()): Promise<Puzz
     return filteredManifestCache.manifest;
   }
 
-  const fullManifest = await fetchRawManifest();
   const visibleManifest = filterManifestForRelease(
-    fullManifest,
+    getRawManifest(),
     cutoffDate,
     includeFuture,
   );
@@ -91,6 +86,25 @@ export async function fetchManifest(now: Date = getEffectiveNow()): Promise<Puzz
     manifest: visibleManifest,
   };
   return visibleManifest;
+}
+
+export interface ManifestLoadResult {
+  manifest: PuzzleManifest | null;
+  error: string | null;
+}
+
+export function loadManifest(
+  now: Date = getEffectiveNow(),
+  fallbackError = 'Eroare la încărcare.',
+): ManifestLoadResult {
+  try {
+    return { manifest: getManifestSync(now), error: null };
+  } catch (err: unknown) {
+    return {
+      manifest: null,
+      error: err instanceof Error ? err.message : fallbackError,
+    };
+  }
 }
 
 export async function fetchPuzzle(
@@ -112,7 +126,7 @@ export async function fetchPuzzle(
   const cached = puzzleCache.get(cacheKey);
   if (cached) return cached;
 
-  const manifest = await fetchManifest(now);
+  const manifest = getManifestSync(now);
   const entry = manifest.days[date]?.[difficulty];
   if (!entry) {
     throw new Error(`Rebusul pentru ${date} (${difficulty}) nu a fost găsit.`);

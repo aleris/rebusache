@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   CalendarDays,
@@ -6,8 +6,8 @@ import {
   ChevronRight,
   Lock,
 } from 'lucide-react';
-import type { Difficulty, PuzzleManifest } from '../types/puzzle';
-import { fetchManifest } from '../lib/api';
+import type { Difficulty } from '../types/puzzle';
+import { loadManifest } from '../lib/api';
 import { isDevPreviewEnabled } from '../lib/devParams';
 import { computeMaxScore, DIFFICULTIES, DIFFICULTY_CONFIG } from '../lib/scoring';
 import {
@@ -56,11 +56,17 @@ export const HistoryPage: React.FC = () => {
     return getCycleAnchorFriday(requestedWeek);
   }, [requestedWeek]);
 
-  const [manifest, setManifest] = useState<PuzzleManifest | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const manifestState = useMemo(
+    () => loadManifest(now, 'Nu s-a putut încărca arhiva.'),
+    // Re-read when the 02:00 release gate advances (releaseCutoff changes).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [releaseCutoff],
+  );
+  const { manifest, error } = manifestState;
   const [savedMap] = useState(() => getAllSavedPuzzles());
 
-  const initialCycle = requestedWeekFriday ?? getActiveCycleFriday(now);
+  const initialCycle =
+    requestedWeekFriday ?? resolveDisplayCycleFriday(manifest, now);
   const initialParsed = parseIsoDate(initialCycle);
   const [selectedFriday, setSelectedFriday] =
     useState<string>(initialCycle);
@@ -70,7 +76,6 @@ export const HistoryPage: React.FC = () => {
   const [viewMonth, setViewMonth] = useState<number>(() =>
     initialParsed ? initialParsed.month - 1 : now.getMonth(),
   );
-  const initializedRef = useRef(false);
 
   useEffect(() => {
     if (!requestedWeekFriday) return;
@@ -87,37 +92,6 @@ export const HistoryPage: React.FC = () => {
     description:
       'Calendarul finalurilor de săptămână de rebus și progresul tău salvat local. Reia sau începe careurile publicate vineri, sâmbătă și duminică pe Rebusache.',
   });
-
-  useEffect(() => {
-    let active = true;
-    fetchManifest(now)
-      .then((data) => {
-        if (!active) return;
-        setManifest(data);
-        if (!initializedRef.current) {
-          initializedRef.current = true;
-          const preferred =
-            requestedWeekFriday ?? resolveDisplayCycleFriday(data, now);
-          setSelectedFriday(preferred);
-          const parsed = parseIsoDate(preferred);
-          if (parsed) {
-            setViewYear(parsed.year);
-            setViewMonth(parsed.month - 1);
-          }
-        }
-      })
-      .catch((err: unknown) => {
-        if (!active) return;
-        setError(
-          err instanceof Error ? err.message : 'Nu s-a putut încărca arhiva.',
-        );
-      });
-    return () => {
-      active = false;
-    };
-    // Re-fetch when the 02:00 release gate advances (releaseCutoff changes).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [releaseCutoff]);
 
   const summary = useMemo(() => computeHistorySummary(savedMap), [savedMap]);
   const activeCycleFriday = getActiveCycleFriday(now);
@@ -518,11 +492,7 @@ export const HistoryPage: React.FC = () => {
                   </div>
                 )}
 
-                {!manifest ? (
-                  <div className="day-detail-empty">
-                    Se încarcă arhiva...
-                  </div>
-                ) : !selectedDates ? (
+                {!selectedDates ? (
                   <div className="day-detail-empty">
                     Nu există rebusuri publicate pentru această săptămână.
                   </div>
@@ -538,7 +508,6 @@ export const HistoryPage: React.FC = () => {
                           date={date}
                           info={manifest?.days[date]?.[diff]}
                           saved={savedMap[`${date}:${diff}`]}
-                          manifestLoaded={Boolean(manifest)}
                           now={now}
                           previewMode={previewMode}
                         />

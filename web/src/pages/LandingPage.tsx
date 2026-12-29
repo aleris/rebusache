@@ -1,8 +1,7 @@
-import React, {useEffect, useMemo, useState} from 'react'
+import React, {useMemo, useState} from 'react'
 import {Link} from 'react-router-dom'
 import {ArrowRight, CalendarDays, Clock} from 'lucide-react'
-import type {PuzzleManifest} from '../types/puzzle'
-import {fetchManifest} from '../lib/api'
+import {loadManifest} from '../lib/api'
 import {isDevPreviewEnabled} from '../lib/devParams'
 import {DIFFICULTIES, DIFFICULTY_CONFIG} from '../lib/scoring'
 import {formatRoDateLong, formatRoWeekendRange} from '../lib/romanian'
@@ -33,8 +32,6 @@ import {PuzzleEditionCard} from '../components/PuzzleEditionCard'
 import vignetteImg from '../assets/newspaper-vignette.jpg'
 
 export const LandingPage: React.FC = () => {
-  const [manifest, setManifest] = useState<PuzzleManifest | null>(null)
-  const [error, setError] = useState<string | null>(null)
   const [savedMap] = useState(() => getAllSavedPuzzles())
   const now = useNow()
   const previewMode = isDevPreviewEnabled()
@@ -44,24 +41,13 @@ export const LandingPage: React.FC = () => {
   useSeo()
 
   const releaseCutoff = getReleaseCutoffDate(now)
-
-  useEffect(() => {
-    let active = true
-    fetchManifest(now)
-      .then((data) => {
-        if (!active) return
-        setManifest(data)
-      })
-      .catch((err: unknown) => {
-        if (!active) return
-        setError(err instanceof Error ? err.message : 'Eroare la încărcare.')
-      })
-    return () => {
-      active = false
-    }
-    // Re-fetch when the 02:00 release gate advances (releaseCutoff changes).
+  const manifestState = useMemo(
+    () => loadManifest(now),
+    // Re-read when the 02:00 release gate advances (releaseCutoff changes).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [releaseCutoff])
+    [releaseCutoff],
+  )
+  const {manifest, error} = manifestState
 
   const weekCycleFriday = getWeekCycleFriday(now)
   const activeCycleFriday = getActiveCycleFriday(now)
@@ -199,7 +185,6 @@ export const LandingPage: React.FC = () => {
                         date={releaseDate}
                         info={manifest?.days[releaseDate]?.[diff]}
                         saved={savedMap[`${releaseDate}:${diff}`]}
-                        manifestLoaded={Boolean(manifest)}
                         now={now}
                         previewMode={previewMode}
                       />

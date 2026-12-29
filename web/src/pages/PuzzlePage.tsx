@@ -18,7 +18,7 @@ import type {
   SavedCell,
   SavedPuzzleState,
 } from '../types/puzzle';
-import { fetchManifest, fetchPuzzle } from '../lib/api';
+import { fetchPuzzle, getManifestSync } from '../lib/api';
 import { isDevClueRevealEnabled, isDevPreviewEnabled } from '../lib/devParams';
 import {
   getActiveCycleFriday,
@@ -183,7 +183,7 @@ export const PuzzlePage: React.FC = () => {
 
     const load = async () => {
       try {
-        const manifest = await fetchManifest();
+        const manifest = getManifestSync();
         const targetDate =
           dateParam ||
           getReleaseDateForDifficulty(

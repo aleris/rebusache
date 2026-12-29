@@ -35,7 +35,6 @@ export interface PuzzleEditionCardProps {
   date: string;
   info?: ManifestPuzzleInfo;
   saved?: SavedPuzzleState;
-  manifestLoaded: boolean;
   now: Date;
   previewMode?: boolean;
 }
@@ -46,7 +45,6 @@ export const PuzzleEditionCard: React.FC<PuzzleEditionCardProps> = ({
   date,
   info,
   saved,
-  manifestLoaded,
   now,
   previewMode = false,
 }) => {
@@ -54,7 +52,7 @@ export const PuzzleEditionCard: React.FC<PuzzleEditionCardProps> = ({
   const released = isPuzzleReleased(date, now);
   const available = Boolean(info) && released;
   const canOpen = available || (Boolean(previewMode) && Boolean(info));
-  const isUnavailable = manifestLoaded && released && !info;
+  const isUnavailable = released && !info;
   const filledCount = saved
     ? Object.values(saved.cells).filter((c) => Boolean(c.value)).length
     : 0;
@@ -80,7 +78,7 @@ export const PuzzleEditionCard: React.FC<PuzzleEditionCardProps> = ({
 
   const countdown = !released ? getCompactReleaseCountdown(date, now) : null;
   const showOpenBadge =
-    manifestLoaded && available && hasUnreleasedPuzzleInCycle(date, now);
+    available && hasUnreleasedPuzzleInCycle(date, now);
   const gridSpec =
     info && (available || previewMode)
       ? `${info.width}×${info.height} · ${info.wordCount} cuv.`
@@ -116,9 +114,7 @@ export const PuzzleEditionCard: React.FC<PuzzleEditionCardProps> = ({
             </div>
 
             <div className="news-edition-action">
-              {!manifestLoaded ? (
-                <span className="news-edition-loading">Se încarcă…</span>
-              ) : canOpen ? (
+              {canOpen ? (
                 <>
                   {isDone && <span className="news-stamp done">Rezolvat</span>}
                   {inProgress && (
