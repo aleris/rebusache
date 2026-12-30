@@ -8,18 +8,30 @@ importers:
 
   .:
     dependencies:
+      '@fontsource-variable/bitter':
+        specifier: ^6.0.1
+        version: 6.0.1
+      '@fontsource-variable/fraunces':
+        specifier: ^6.0.1
+        version: 6.0.1
       '@fontsource-variable/newsreader':
         specifier: ^6.0.0
         version: 6.0.0
       '@fontsource-variable/nunito':
         specifier: ^5.2.5
         version: 5.3.1
+      '@fontsource-variable/oswald':
+        specifier: ^6.0.1
+        version: 6.0.1
       '@fontsource-variable/playfair-display':
         specifier: ^6.0.0
         version: 6.0.0
       '@fontsource-variable/plus-jakarta-sans':
         specifier: ^5.2.5
         version: 5.3.1
+      '@fontsource/unifrakturmaguntia':
+        specifier: ^6.0.0
+        version: 6.0.0
       lucide-react:
         specifier: ^0.511.0
         version: 0.511.0(react@19.3.1)
@@ -511,17 +523,29 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  '@fontsource-variable/bitter@6.0.1':
+    resolution: {integrity: sha512-I/gXj33rOJA1+1X65M4HR3EP+fj+rOolkZ2HAkgxc+HcMhrgyiC8h5weooEFHZ8KIvmewj2/7lqCROU6MsGCkg==}
+
+  '@fontsource-variable/fraunces@6.0.1':
+    resolution: {integrity: sha512-pJIQNJ5Wkg0HlNkhGlqeSHkOKeHlJPhYE9kDREBEk2+WXuKY4npe7rAE4WpollFdsx25KcuEdba3Fi+r8TCZVw==}
+
   '@fontsource-variable/newsreader@6.0.0':
     resolution: {integrity: sha512-53a46pzbL3PY1V5Rnt/XktWfhitOuTCPwz/4nK8LOdGt5F+D1ttG3a9mA77YkqdTWnjiG6sYWvDFhYzJQTkVYw==}
 
   '@fontsource-variable/nunito@5.3.1':
     resolution: {integrity: sha512-u19JtI1Qw2Hn0875WF1a3ggiLj+hy5pgS+/JDuYOh/YpzK9cOa4M+DyIWXveA23BMaPKXzacelgz7RSswOXjPQ==}
 
+  '@fontsource-variable/oswald@6.0.1':
+    resolution: {integrity: sha512-9n5axjN6gRUGZbFTTTCpwJM/ZH8TOYV5fFTznE9Jr71AsYzAZWU0tuZK5Udt86Qw6E75v7qFdxxw9LQa+c4eig==}
+
   '@fontsource-variable/playfair-display@6.0.0':
     resolution: {integrity: sha512-lngL5G1lyjewthrOG1JgkeX0L7e8pNyNV0LeZr+AqPdUpm/qr2STBnrkP7mPPAP46CPbg8l2gLYnl5digwx34g==}
 
   '@fontsource-variable/plus-jakarta-sans@5.3.1':
     resolution: {integrity: sha512-gAU0yNCltN+rvUKNdc5KkVfI8fli4yNd9LFvxQd+EQ7qArbV9CmcfrrDQMZvKYQat6XDqpQSOVZr0OKOJopqEg==}
+
+  '@fontsource/unifrakturmaguntia@6.0.0':
+    resolution: {integrity: sha512-YL06pWoKLsjr/WVX/JuGfh4JpTxkVWLwDHt38tiHQD96AG/q5k+sycuR3Udwhi+iWkcPKD8w8i7o3ObVk33yKw==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -1538,13 +1562,21 @@ snapshots:
   '@esbuild/win32-x64@0.28.2':
     optional: true
 
+  '@fontsource-variable/bitter@6.0.1': {}
+
+  '@fontsource-variable/fraunces@6.0.1': {}
+
   '@fontsource-variable/newsreader@6.0.0': {}
 
   '@fontsource-variable/nunito@5.3.1': {}
 
+  '@fontsource-variable/oswald@6.0.1': {}
+
   '@fontsource-variable/playfair-display@6.0.0': {}
 
   '@fontsource-variable/plus-jakarta-sans@5.3.1': {}
+
+  '@fontsource/unifrakturmaguntia@6.0.0': {}
 
   '@img/colour@1.1.0': {}
 

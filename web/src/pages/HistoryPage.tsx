@@ -307,6 +307,11 @@ export const HistoryPage: React.FC = () => {
               <span>Arhivă &amp; Istoric</span>
             </span>
           </div>
+          <div className="puzzle-masthead-right">
+            <Link to="/" className="news-btn">
+              ← Pagina principală
+            </Link>
+          </div>
         </header>
 
         <section className="history-intro">
@@ -317,7 +322,7 @@ export const HistoryPage: React.FC = () => {
             Calendarul rezolvărilor tale
           </h1>
           <p className="history-deck">
-            Alege o săptămână pentru a vedea careurile publicate.
+            Alege o săptămână din almanah pentru a vedea careurile publicate și punctajele obținute.
           </p>
         </section>
 
@@ -330,7 +335,7 @@ export const HistoryPage: React.FC = () => {
               aria-label="Statistici personale"
             >
               <div className="news-index-item">
-                <span className="history-stat-value">
+                <span className="history-stat-value is-accent">
                   {summary.completedCount}
                 </span>
                 <span className="news-index-label">Careuri rezolvate</span>
@@ -342,7 +347,7 @@ export const HistoryPage: React.FC = () => {
                 <span className="news-index-label">În lucru</span>
               </div>
               <div className="news-index-item">
-                <span className="history-stat-value">{summary.totalPoints}</span>
+                <span className="history-stat-value is-accent">{summary.totalPoints}</span>
                 <span className="news-index-label">Puncte acumulate</span>
               </div>
               <div className="news-index-item">
@@ -427,6 +432,7 @@ export const HistoryPage: React.FC = () => {
                   </button>
                 </div>
 
+                <div className="calendar-card-body">
                 <div className="calendar-weekdays">
                   {RO_WEEKDAYS_SHORT.map((wd) => (
                     <div key={wd} className="calendar-weekday">
@@ -569,6 +575,7 @@ export const HistoryPage: React.FC = () => {
                     <Lock size={10} /> Nepublicat
                   </span>
                 </div>
+                </div>
               </section>
 
               <section
@@ -577,17 +584,20 @@ export const HistoryPage: React.FC = () => {
                 }`}
                 aria-label="Săptămâna selectată"
               >
-                <div className="day-detail-kicker">
-                  Săptămâna selectată
-                  {selectedIsActive && (
-                    <span className="day-today-tag">Curentă</span>
-                  )}
+                <div className="day-detail-header">
+                  <div className="day-detail-kicker">
+                    Săptămâna selectată
+                    {selectedIsActive && (
+                      <span className="day-today-tag">Curentă</span>
+                    )}
+                  </div>
+                  <h2 className="day-detail-title">
+                    {selectedFriday
+                      ? formatRoWeekendRange(selectedFriday)
+                      : 'Selectează o săptămână'}
+                  </h2>
                 </div>
-                <h2 className="day-detail-title">
-                  {selectedFriday
-                    ? formatRoWeekendRange(selectedFriday)
-                    : 'Selectează o săptămână'}
-                </h2>
+                <div className="day-detail-body">
                 {selectedDates && (
                   <div className="day-detail-points">
                     <span className="day-detail-points-label">
@@ -622,6 +632,7 @@ export const HistoryPage: React.FC = () => {
                     })}
                   </div>
                 )}
+                </div>
               </section>
             </div>
           </>

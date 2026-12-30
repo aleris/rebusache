@@ -1,10 +1,10 @@
-import React, {useMemo, useState} from 'react'
-import {Link} from 'react-router-dom'
-import {ArrowRight, CalendarDays, Clock} from 'lucide-react'
-import {loadManifest} from '../lib/api'
-import {isDevPreviewEnabled} from '../lib/devParams'
-import {DIFFICULTIES, DIFFICULTY_CONFIG} from '../lib/scoring'
-import {formatRoDateLong, formatRoWeekendRange} from '../lib/romanian'
+import React, { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, CalendarDays, Clock } from 'lucide-react';
+import { loadManifest } from '../lib/api';
+import { isDevPreviewEnabled } from '../lib/devParams';
+import { DIFFICULTIES, DIFFICULTY_CONFIG } from '../lib/scoring';
+import { formatRoDateLong, formatRoWeekendRange } from '../lib/romanian';
 import {
   getActiveCycleFriday,
   getEditionNumber,
@@ -16,71 +16,71 @@ import {
   hasCycleEntries,
   isPuzzleReleasePeriod,
   resolveDisplayCycleFriday,
-} from '../lib/schedule'
-import {useNow} from '../lib/useNow'
-import {
-  computeHistorySummary,
-  getAllSavedPuzzles,
-} from '../lib/storage'
-import {useSeo} from '../lib/seo'
+} from '../lib/schedule';
+import { useNow } from '../lib/useNow';
+import { computeHistorySummary, getAllSavedPuzzles } from '../lib/storage';
+import { useSeo } from '../lib/seo';
 import {
   EditionStamp,
+  EngravingArchiveLedger,
+  EngravingFountainPen,
+  EngravingMorningCrossword,
+  EngravingTypewriter,
   FleuronDivider,
   MastheadCrest,
-} from '../components/NewspaperOrnaments'
-import {PuzzleEditionCard} from '../components/PuzzleEditionCard'
-import vignetteImg from '../assets/newspaper-vignette.jpg'
+} from '../components/NewspaperOrnaments';
+import { PuzzleEditionCard } from '../components/PuzzleEditionCard';
 
 export const LandingPage: React.FC = () => {
-  const [savedMap] = useState(() => getAllSavedPuzzles())
-  const now = useNow()
-  const previewMode = isDevPreviewEnabled()
+  const [savedMap] = useState(() => getAllSavedPuzzles());
+  const now = useNow();
+  const previewMode = isDevPreviewEnabled();
 
-  const historyStats = useMemo(() => computeHistorySummary(savedMap), [savedMap])
+  const historyStats = useMemo(() => computeHistorySummary(savedMap), [savedMap]);
 
-  useSeo()
+  useSeo();
 
-  const releaseCutoff = getReleaseCutoffDate(now)
+  const releaseCutoff = getReleaseCutoffDate(now);
   const manifestState = useMemo(
     () => loadManifest(now),
     // Re-read when the 02:00 release gate advances (releaseCutoff changes).
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [releaseCutoff],
-  )
-  const {manifest, error} = manifestState
+  );
+  const { manifest, error } = manifestState;
 
-  const weekCycleFriday = getWeekCycleFriday(now)
-  const activeCycleFriday = getActiveCycleFriday(now)
-  const previousCycleFriday = resolveDisplayCycleFriday(manifest, now)
-  const beforeFridayRelease = weekCycleFriday !== activeCycleFriday
+  const weekCycleFriday = getWeekCycleFriday(now);
+  const activeCycleFriday = getActiveCycleFriday(now);
+  const previousCycleFriday = resolveDisplayCycleFriday(manifest, now);
+  const beforeFridayRelease = weekCycleFriday !== activeCycleFriday;
 
   const previousCycleCompleted = useMemo(() => {
-    if (!manifest) return false
-    const dates = getWeekendReleaseDates(previousCycleFriday)
+    if (!manifest) return false;
+    const dates = getWeekendReleaseDates(previousCycleFriday);
     const availableDifficulties = DIFFICULTIES.filter((difficulty) =>
       Boolean(manifest.days[dates[difficulty]]?.[difficulty]),
-    )
-    if (availableDifficulties.length === 0) return true
+    );
+    if (availableDifficulties.length === 0) return true;
     return availableDifficulties.every((difficulty) => {
-      const date = dates[difficulty]
-      return savedMap[`${date}:${difficulty}`]?.status === 'completed'
-    })
-  }, [manifest, previousCycleFriday, savedMap])
+      const date = dates[difficulty];
+      return savedMap[`${date}:${difficulty}`]?.status === 'completed';
+    });
+  }, [manifest, previousCycleFriday, savedMap]);
 
-  const showPreviousCycle = beforeFridayRelease && !previousCycleCompleted
-  const cycleFriday = showPreviousCycle ? previousCycleFriday : weekCycleFriday
-  const cycleDates = getWeekendReleaseDates(cycleFriday)
-  const editionNumber = getEditionNumber(cycleFriday)
-  const nextPuzzle = getNextPuzzleRelease(now)
-  const showNextPuzzleNote = !isPuzzleReleasePeriod(now) && nextPuzzle !== null
+  const showPreviousCycle = beforeFridayRelease && !previousCycleCompleted;
+  const cycleFriday = showPreviousCycle ? previousCycleFriday : weekCycleFriday;
+  const cycleDates = getWeekendReleaseDates(cycleFriday);
+  const editionNumber = getEditionNumber(cycleFriday);
+  const nextPuzzle = getNextPuzzleRelease(now);
+  const showNextPuzzleNote = !isPuzzleReleasePeriod(now) && nextPuzzle !== null;
 
   const previousEditionFriday = useMemo(() => {
-    if (!manifest) return activeCycleFriday
-    const candidate = getPreviousCycleFriday(cycleFriday)
-    if (hasCycleEntries(manifest, candidate)) return candidate
-    const fallback = resolveDisplayCycleFriday(manifest, now)
-    return hasCycleEntries(manifest, fallback) ? fallback : candidate
-  }, [activeCycleFriday, cycleFriday, manifest, now])
+    if (!manifest) return activeCycleFriday;
+    const candidate = getPreviousCycleFriday(cycleFriday);
+    if (hasCycleEntries(manifest, candidate)) return candidate;
+    const fallback = resolveDisplayCycleFriday(manifest, now);
+    return hasCycleEntries(manifest, fallback) ? fallback : candidate;
+  }, [activeCycleFriday, cycleFriday, manifest, now]);
 
   return (
     <main className="broadsheet-shell">
@@ -89,14 +89,17 @@ export const LandingPage: React.FC = () => {
         <header className="news-masthead">
           <div className="news-masthead-top">
             <div className="news-ear news-ear-left">
-              <span className="news-ear-kicker">Gazetă de cuvinte</span>
-              <p className="news-ear-copy">
-                Ediție gratuită în limba română · Fără cont, fără reclame
-              </p>
+              <div className="news-ear-banner">Gazetă de cuvinte</div>
+              <div className="news-ear-inner">
+                <p className="news-ear-copy">
+                  Ediție de final de săptămână în limba română · Fără cont, fără reclame
+                </p>
+                <span className="news-ear-price">Preț: Gratuit</span>
+              </div>
             </div>
 
             <div className="news-flag">
-              <MastheadCrest className="news-crest"/>
+              <MastheadCrest className="news-crest" />
               <h1 className="news-title">Rebusache</h1>
               <p className="news-motto">
                 „Cuvinte încrucișate culese proaspăt în fiecare final de săptămână”
@@ -104,69 +107,102 @@ export const LandingPage: React.FC = () => {
             </div>
 
             <Link to="/history" className="news-ear news-ear-right">
-              <span className="news-ear-kicker">
-                <CalendarDays size={12}/>
+              <div className="news-ear-banner">
+                <CalendarDays size={13} />
                 <span>Arhivă &amp; Istoric</span>
-              </span>
-              <p className="news-ear-copy">
-                {historyStats.completedCount > 0 ? (
-                  <>
-                    <strong>{historyStats.completedCount}</strong>{' '}
-                    {historyStats.completedCount === 1 ? 'careu rezolvat' : 'careuri rezolvate'} ·{' '}
-                    <strong>{historyStats.totalPoints}</strong> pct
-                  </>
-                ) : (
-                  'Deschide calendarul edițiilor de final de săptămână →'
-                )}
-              </p>
+              </div>
+              <div className="news-ear-inner">
+                <p className="news-ear-copy">
+                  {historyStats.completedCount > 0 ? (
+                    <>
+                      <strong>{historyStats.completedCount}</strong>{' '}
+                      {historyStats.completedCount === 1
+                        ? 'careu rezolvat'
+                        : 'careuri rezolvate'}{' '}
+                      · <strong>{historyStats.totalPoints}</strong> pct
+                    </>
+                  ) : (
+                    'Deschide almanahul edițiilor de final de săptămână'
+                  )}
+                </p>
+                <span className="news-ear-price">Deschide arhiva ☞</span>
+              </div>
             </Link>
           </div>
 
           <div className="news-dateline">
-            <span>ANUL I · NR. {editionNumber}</span>
-            <span className="news-dateline-date">
+            <span className="news-dateline-cell">ANUL I · NR. {editionNumber}</span>
+            <span className="news-dateline-cell news-dateline-date">
               {formatRoWeekendRange(cycleFriday)}
             </span>
-            <span>EDIȚIA DE FINAL DE SĂPTĂMÂNĂ · 3 CAREURI</span>
+            <span className="news-dateline-cell">EDIȚIA DE FINAL DE SĂPTĂMÂNĂ</span>
+            <span className="news-dateline-cell news-dateline-badge">
+              3 CAREURI · RO
+            </span>
           </div>
         </header>
 
         {/* ---------- Lead Story & Weekend's 3 Editions ---------- */}
         <section className="news-lead" aria-labelledby="edition-heading">
           <div className="news-lead-header">
-            <div className="news-section-kicker">Ediția de Final de Săptămână · Alege Careul</div>
+            <div className="news-section-kicker">
+              Ediția de Final de Săptămână · Alege Careul
+            </div>
             <h2 id="edition-heading" className="news-lead-headline">
               Trei careuri proaspete în fiecare săptămână
             </h2>
             <p className="news-lead-deck">
-              Deschise pe rând, vineri unul ușor, sâmbătă mai echilibrat și apoi unul greu duminică.
+              Deschise pe rând: vineri unul ușor de încălzire, sâmbătă unul echilibrat de gazetă, iar duminică marea provocare.
             </p>
           </div>
 
           <div className="news-lead-grid">
-            {/* Editorial Engraving Figure */}
-            <figure className="news-figure">
-              <div className="news-figure-frame">
-                <img
-                  src={vignetteImg}
-                  alt="Ilustrație tip gravură de gazetă: ziar împăturit cu rebus, stilou, ochelari și o ceașcă aburindă de cafea"
-                  className="news-figure-img"
-                />
-                <EditionStamp className="news-figure-stamp"/>
-              </div>
-              <figcaption className="news-figcaption">
-                Ritualul de final de săptămână al rebusistului: un careu curat de gazetă și câteva minute de tihnă.
-              </figcaption>
-            </figure>
+            {/* Left Column: Engraved Illustration + Inverted Dark-Ink Vintage Callout */}
+            <div className="news-lead-left">
+              <figure className="news-figure">
+                <div className="news-figure-frame">
+                  <EngravingMorningCrossword className="news-figure-img" />
+                  <EditionStamp className="news-figure-stamp" />
+                </div>
+                <figcaption className="news-figcaption">
+                  <strong>Fig. I.</strong>
+                  Ritualul de final de săptămână al rebusistului: un careu curat de gazetă, stiloul pregătit și câteva minute de tihnă.
+                </figcaption>
+              </figure>
 
-            {/* Printed Puzzle Edition Cards */}
+              <aside className="news-ink-callout" aria-label="Notă editorială">
+                <div className="news-ink-callout-kicker">
+                  ★ Ediție tipărită digital · 100% Română ★
+                </div>
+                <h3 className="news-ink-callout-title">
+                  Fără cont. Fără cronometre grăbite. Doar cuvinte alese.
+                </h3>
+                <p className="news-ink-callout-text">
+                  Fiecare careu păstrează diacriticele autentice, îți salvează automat progresul pe dispozitiv și poate fi verificat oricând literă cu literă.
+                </p>
+                <div className="news-ink-callout-strip">
+                  <span>Vineri · Ușor</span>
+                  <span>★</span>
+                  <span>Sâmbătă · Echilibrat</span>
+                  <span>★</span>
+                  <span>Duminică · Greu</span>
+                </div>
+              </aside>
+            </div>
+
+            {/* Right Column: Vintage Coupon Edition Cards */}
             <div className="news-editions-col">
+              <div className="news-column-ribbon">
+                <span>Careurile ediției</span>
+                <span className="news-column-ribbon-sub">V · S · D</span>
+              </div>
 
               {showPreviousCycle && (
                 <div className="news-previous-note" role="note">
-                  <CalendarDays size={13}/>
+                  <CalendarDays size={14} />
                   <span>
-                    Careuri rămase din weekendul trecut · {formatRoWeekendRange(cycleFriday)}
+                    Careuri rămase din weekendul trecut ·{' '}
+                    {formatRoWeekendRange(cycleFriday)}
                   </span>
                 </div>
               )}
@@ -176,7 +212,7 @@ export const LandingPage: React.FC = () => {
               ) : (
                 <div className="news-difficulty-stack">
                   {DIFFICULTIES.map((diff, index) => {
-                    const releaseDate = cycleDates[diff]
+                    const releaseDate = cycleDates[diff];
                     return (
                       <PuzzleEditionCard
                         key={diff}
@@ -188,7 +224,7 @@ export const LandingPage: React.FC = () => {
                         now={now}
                         previewMode={previewMode}
                       />
-                    )
+                    );
                   })}
 
                   {showNextPuzzleNote && nextPuzzle && (
@@ -198,8 +234,8 @@ export const LandingPage: React.FC = () => {
                       aria-label="Următorul careu"
                     >
                       <div className="news-schedule-title">
-                        <Clock size={13}/>
-                        <span>Următorul careu</span>
+                        <Clock size={14} />
+                        <span>Anunț al redacției · Următorul careu</span>
                       </div>
                       <p className="news-schedule-next">
                         Următorul careu{' '}
@@ -208,27 +244,26 @@ export const LandingPage: React.FC = () => {
                           : nextPuzzle.daysUntil === 1
                             ? `apare mâine, ${formatRoDateLong(nextPuzzle.date)}.`
                             : `apare în ${nextPuzzle.daysUntil} zile, pe ${formatRoDateLong(nextPuzzle.date)}.`}
-                        <br/>
+                        <br />
                         Între timp poți rezolva alte careuri din edițiile anterioare.
                       </p>
                       <Link
                         to={`/history?week=${previousEditionFriday}`}
                         className="news-schedule-previous-link"
                       >
-                        <CalendarDays size={13}/>
+                        <CalendarDays size={13} />
                         <span>Vezi edițiile anterioare</span>
-                        <ArrowRight size={12}/>
+                        <ArrowRight size={13} />
                       </Link>
                     </div>
                   )}
-
                 </div>
               )}
             </div>
           </div>
         </section>
 
-        <FleuronDivider className="news-fleuron"/>
+        <FleuronDivider className="news-fleuron" />
 
         {/* ---------- Two-Column Editorial Description ---------- */}
         <section className="news-editorial" aria-labelledby="about-heading">
@@ -238,7 +273,7 @@ export const LandingPage: React.FC = () => {
               Arta cuvintelor încrucișate, adusă la forma ei cea mai curată
             </h2>
             <p className="news-byline">
-              De Adrian Toșcă · Ediție de final de săptămână · Vocabular bogat
+              De Adrian Toșcă · Ediție de final de săptămână · Vocabular bogat din limba română
             </p>
           </header>
 
@@ -251,8 +286,9 @@ export const LandingPage: React.FC = () => {
                 <em>ușor</em> vineri, <em>echilibrat</em> sâmbătă și <em>greu</em> duminică.
               </p>
               <p>
-                Nu ești niciodată blocat fiindcă poți folosi <em>Verifică</em> pentru a confirma ce litere
-                sunt corecte și <em>Dezvăluie</em> pentru a descoperi litere sau cuvinte întregi.
+                Nu ești niciodată blocat fiindcă poți folosi <em>Verifică</em> pentru a confirma ce
+                litere sunt corecte și <em>Dezvăluie</em> pentru a descoperi litere sau cuvinte
+                întregi.
               </p>
               <p>
                 Limba română este tratată cu respectul cuvenit: toate cuvintele păstrează
@@ -271,6 +307,14 @@ export const LandingPage: React.FC = () => {
                 săgețile te muți sau schimbi direcția între <em>Orizontal</em> și <em>Vertical</em>,
                 iar cu <kbd className="news-kbd">Spațiu</kbd> comuți instant sensul de scriere.
               </p>
+
+              <blockquote className="news-pullquote">
+                <span className="news-pullquote-mark">„</span>
+                Mod Ciornă ca de creion, verificare inteligentă și progres salvat automat pe
+                dispozitiv.
+                <span className="news-pullquote-mark">”</span>
+              </blockquote>
+
               <p>
                 Pentru literele incerte poți activa modul <strong>Ciornă</strong> (scris înclinat,
                 ca de creion). Când te blochezi, ai la îndemână <em>Verifică</em> (pierzi puncte
@@ -282,26 +326,41 @@ export const LandingPage: React.FC = () => {
                 , iar fiecare careu are propriul link direct pentru a fi reluat sau trimis mai
                 departe.
               </p>
-              <p>Fiecare careu are punctaj propriu și salvare automată pe dispozitiv așa că poți
-                relua mai târziu de unde ai rămas.</p>
             </div>
           </div>
 
-          {/* Printed Editorial Index Strip */}
-          <div className="news-index-strip">
-            <div className="news-index-item">
-              <span className="news-index-label">Punctaj pe literă</span>
-              <span className="news-index-val">
-                {DIFFICULTIES.map((d) => DIFFICULTY_CONFIG[d].pointsPerLetter).join(' · ')} pct / literă
-              </span>
-            </div>
-            <div className="news-index-item">
-              <span className="news-index-label">Control rapid</span>
-              <span className="news-index-val">Săgeți · Spațiu · . Ciornă</span>
-            </div>
-            <div className="news-index-item">
-              <span className="news-index-label">Arhivă locală</span>
-              <span className="news-index-val">Salvare automată · Link direct</span>
+          {/* Bottom 3-Panel Illustrated Retro Showcase / Classifieds Strip */}
+          <div className="news-retro-strip" aria-label="Repere ale gazetei">
+            <div className="news-retro-strip-inner">
+              <div className="news-retro-panel">
+                <h3 className="news-retro-panel-title">Diacritice Autentice</h3>
+                <EngravingTypewriter className="news-retro-engraving" />
+                <span className="news-retro-badge is-accent">Ă · Â · Î · Ș · Ț</span>
+                <p className="news-retro-desc">
+                  Tastatură românească, scurtături rapide Alt+A/Q/I/S/T sau bară dedicată sub grilă.
+                </p>
+              </div>
+
+              <div className="news-retro-panel">
+                <h3 className="news-retro-panel-title">Punctaj &amp; Control</h3>
+                <EngravingFountainPen className="news-retro-engraving" />
+                <span className="news-retro-badge">
+                  {DIFFICULTIES.map((d) => DIFFICULTY_CONFIG[d].pointsPerLetter).join(' · ')} pct /
+                  literă
+                </span>
+                <p className="news-retro-desc">
+                  Navigare cursivă cu Săgeți, Spațiu pentru direcție, tasta punct pentru mod Ciornă.
+                </p>
+              </div>
+
+              <Link to="/history" className="news-retro-panel is-link">
+                <h3 className="news-retro-panel-title">Arhivă de Weekend</h3>
+                <EngravingArchiveLedger className="news-retro-engraving" />
+                <span className="news-retro-badge is-accent">Salvat local ☞</span>
+                <p className="news-retro-desc">
+                  Toate edițiile anterioare într-un calendar complet, cu progres păstrat și link direct.
+                </p>
+              </Link>
             </div>
           </div>
         </section>
@@ -309,9 +368,9 @@ export const LandingPage: React.FC = () => {
         {/* ---------- Broadsheet Colophon Footer ---------- */}
         <footer className="news-colophon">
           <span>REBUSACHE · GAZETĂ DE CAREURI REBUS</span>
-          <span>TIPĂRIT DIGITAL PE ECRAN RETRO · ROMÂNIA</span>
+          <span>TIPĂRIT DIGITAL PE HÂRTIE RETRO · ROMÂNIA</span>
         </footer>
       </article>
     </main>
-  )
-}
+  );
+};

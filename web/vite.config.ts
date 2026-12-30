@@ -12,16 +12,17 @@ const RESOLVED_PUZZLE_INDEX_ID = `\0${VIRTUAL_PUZZLE_INDEX_ID}`;
 // Fonts used above the fold on the landing page. Preloading starts the downloads
 // during HTML parsing so first paint already uses the final font metrics.
 const PRELOAD_FONT_PREFIXES = [
-  'playfair-display-latin-wght-normal',
-  'playfair-display-latin-ext-wght-normal',
-  'playfair-display-latin-wght-italic',
-  'playfair-display-latin-ext-wght-italic',
+  'unifrakturmaguntia-latin-400-normal',
+  'fraunces-latin-wght-normal',
+  'fraunces-latin-ext-wght-normal',
+  'fraunces-latin-wght-italic',
+  'fraunces-latin-ext-wght-italic',
+  'oswald-latin-wght-normal',
+  'oswald-latin-ext-wght-normal',
   'newsreader-latin-wght-normal',
   'newsreader-latin-ext-wght-normal',
   'newsreader-latin-wght-italic',
   'newsreader-latin-ext-wght-italic',
-  'plus-jakarta-sans-latin-wght-normal',
-  'plus-jakarta-sans-latin-ext-wght-normal',
 ];
 
 function puzzleIndexPlugin(): Plugin {
