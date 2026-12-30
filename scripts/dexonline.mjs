@@ -739,6 +739,12 @@ export function selectBestDefinitions(rawDefinitions, maxDefs = 2, maxLength = 2
 const OBSCURE_TAG_RE =
   /\((?:[^)]*\b)?(?:Înv\.?|Învechit|Îvr|Îvp|Reg\.?|Regional|Rar|Arg\.?)\b/i;
 const COLLOQUIAL_TAG_RE = /\((?:[^)]*\b)?(?:Pop\.?|Fam\.?)\b/i;
+const SENSITIVE_TAG_RE = /\((?:[^)]*\b)?(?:Trv\.?|Vulgar|Vulg\.?)\b/i;
+// DEX tags cover explicit words like PIZDĂ/FUTUT, but many anatomical terms
+// (ANAL, UTER, CLITORIS, URINĂ, PIPI, ...) are untagged in DEX '16/'09.
+// Keep their Romanian word families here so grids do not overuse them.
+const SENSITIVE_HEADWORD_RE =
+  /^(?:anal(?:ul|ă|i)?|anus\p{L}*|clitoris\p{L}*|vagin\p{L}*|vulv\p{L}*|penis\p{L}*|scrot\p{L}*|testicul\p{L}*|uter\p{L}*|mamar\p{L}*|mamel(?:ă|e|on\p{L}*|ar\p{L}*)|urin\p{L}*|pipi(?:uri)?|defeca\p{L}*|excrement\p{L}*|fecal\p{L}*|curv(?:ă|e|i|ar)\p{L}*|desfrân\p{L}*|prostitu\p{L}*|masturb\p{L}*|orgasm\p{L}*|sperm\p{L}*|libido\p{L}*|porn(?:o|ograf\p{L}*)|prezervativ\p{L}*)$/iu;
 const SPECIALIST_TAG_RE =
   /\((?:[^)]*\b)?(?:Bot\.?|Zool\.?|Chim\.?|Med\.?|Anat\.?|Geol\.?|Mat\.?|Fiz\.?|Arhit\.?|Teh\.?|Jur\.?|Bis\.?|Mitol\.?|Muz\.?|Cin\.?|Mar\.?|Mil\.?|Agr\.?|Astron\.?|Lingv\.?|Poligr\.?|Tipogr\.?|Sport|Inform\.?|Econ\.?|Fil\.?|Psih\.?|Gram\.?)\b/i;
 const ANIMAL_CALL_RE = /strigăt cu care se mână|îndeamnă la mers animalele/i;
@@ -754,7 +760,7 @@ function extractDefinitionHeader(rawPlain) {
 /**
  * Classifies a DEX entry's suitability for crossword play across difficulty tiers.
  * Returns `{ status, penalty, reason }` where status is one of:
- *   'common' | 'specialist' | 'colloquial' | 'obscure' | 'invalid'
+ *   'common' | 'specialist' | 'colloquial' | 'obscure' | 'sensitive' | 'invalid'
  */
 export function classifyDexEntry(entry, queryWord = '') {
   const effectiveQuery = String(queryWord || entry?.word || '').trim();
@@ -822,6 +828,17 @@ export function classifyDexEntry(entry, queryWord = '') {
     minMatchingTier <= 1
       ? validMatching.filter((item) => item.tier <= 1)
       : validMatching;
+
+  if (SENSITIVE_HEADWORD_RE.test(queryExact)) {
+    return { status: 'sensitive', penalty: 60, reason: 'termen anatomic/sexual/trivial' };
+  }
+  if (
+    primaryMatching.some((item) =>
+      SENSITIVE_TAG_RE.test(extractDefinitionHeader(item.rawPlain)),
+    )
+  ) {
+    return { status: 'sensitive', penalty: 60, reason: 'marcat trivial/vulgar în DEX' };
+  }
 
   const classified = primaryMatching.map((item) => {
     const window = extractDefinitionHeader(item.rawPlain);
@@ -1225,7 +1242,7 @@ Usage:
 
 Options:
   --json               Output structured JSON
-  --classify           Classify each word's crossword suitability (common/specialist/colloquial/obscure/invalid)
+  --classify           Classify each word's crossword suitability (common/specialist/colloquial/obscure/sensitive/invalid)
   --refresh            Bypass local disk cache and re-fetch from dexonline.ro
   --max-defs <N>       Maximum distinct definitions per word (default: 2)
   --cache <path>       Cache file path (default: .cache/dexonline.json)

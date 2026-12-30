@@ -51,7 +51,13 @@ const DIFFICULTY_PRESETS = {
     attemptTime: 3,
     maxTime: 25,
     maxGridAttempts: 6,
-    dexGate: { maxInvalid: 0, maxObscure: 0, maxColloquial: 0, maxSpecialist: 1 },
+    dexGate: {
+      maxInvalid: 0,
+      maxObscure: 0,
+      maxColloquial: 0,
+      maxSpecialist: 1,
+      maxSensitive: 0,
+    },
     clueStyle:
       'UȘOR: definiții directe, familiare, pe sensul cel mai cunoscut al cuvântului.',
   },
@@ -65,7 +71,13 @@ const DIFFICULTY_PRESETS = {
     attemptTime: 3,
     maxTime: 30,
     maxGridAttempts: 8,
-    dexGate: { maxInvalid: 0, maxObscure: 1, maxColloquial: 1, maxSpecialist: 4 },
+    dexGate: {
+      maxInvalid: 0,
+      maxObscure: 1,
+      maxColloquial: 1,
+      maxSpecialist: 4,
+      maxSensitive: 0,
+    },
     clueStyle:
       'ECHILIBRAT: definiții clasice de rebus, concise, precise și variate.',
   },
@@ -79,7 +91,13 @@ const DIFFICULTY_PRESETS = {
     attemptTime: 2,
     maxTime: 30,
     maxGridAttempts: 16,
-    dexGate: { maxInvalid: 0, maxObscure: 2, maxColloquial: 6, maxSpecialist: 12 },
+    dexGate: {
+      maxInvalid: 0,
+      maxObscure: 2,
+      maxColloquial: 6,
+      maxSpecialist: 12,
+      maxSensitive: 1,
+    },
     clueStyle:
       'GREU: definiții rafinate, nuanțate sau culturale, dar corecte și fără ambiguitate.',
   },
@@ -654,6 +672,7 @@ async function evaluateGridWithDex(puzzle, dexClient, gate) {
     specialist: 0,
     colloquial: 0,
     obscure: 0,
+    sensitive: 0,
     invalid: 0,
   };
   let totalPenalty = 0;
@@ -664,6 +683,7 @@ async function evaluateGridWithDex(puzzle, dexClient, gate) {
     Boolean(gate) &&
     (counts.invalid > gate.maxInvalid ||
       counts.obscure > gate.maxObscure ||
+      counts.sensitive > gate.maxSensitive ||
       counts.colloquial > gate.maxColloquial ||
       counts.specialist > gate.maxSpecialist);
 
@@ -693,6 +713,9 @@ function isBetterDexSummary(candidate, best) {
   if (!best) return true;
   if (candidate.counts.invalid !== best.counts.invalid) {
     return candidate.counts.invalid < best.counts.invalid;
+  }
+  if (candidate.counts.sensitive !== best.counts.sensitive) {
+    return candidate.counts.sensitive < best.counts.sensitive;
   }
   if (candidate.counts.obscure !== best.counts.obscure) {
     return candidate.counts.obscure < best.counts.obscure;
@@ -807,15 +830,15 @@ async function generateGridWithXwords({ xwordsBin, wordsDir, date, difficulty, o
   }
 
   if (bestRejected) {
-    const { invalid, obscure, colloquial, specialist } = bestRejected.dexSummary.counts;
+    const { invalid, obscure, sensitive, colloquial, specialist } = bestRejected.dexSummary.counts;
     const flaggedPreview = bestRejected.dexSummary.flagged
-      .filter((f) => f.status === 'invalid' || f.status === 'obscure')
+      .filter((f) => ['invalid', 'obscure', 'sensitive'].includes(f.status))
       .slice(0, 8)
       .map((f) => `${f.word}(${f.status})`)
       .join(', ');
     throw new Error(
       `no grid passed DEX gate after ${maxAttempts} attempts (best@${bestRejected.attempts}: ` +
-        `inv=${invalid} obs=${obscure} col=${colloquial} spec=${specialist}` +
+        `inv=${invalid} obs=${obscure} sens=${sensitive} col=${colloquial} spec=${specialist}` +
         `${flaggedPreview ? `; flagged: ${flaggedPreview}` : ''})`,
     );
   }
@@ -1878,17 +1901,17 @@ async function main() {
         const sec = ((Date.now() - t0) / 1000).toFixed(1);
         let dexNote = '';
         if (dexSummary) {
-          const { invalid, obscure, colloquial, specialist } = dexSummary.counts;
+          const { invalid, obscure, sensitive, colloquial, specialist } = dexSummary.counts;
           dexNote = dexSummary.passed
             ? ` [DEX ok@${attempts}]`
-            : ` [DEX best@${attempts}: inv=${invalid} obs=${obscure} col=${colloquial} spec=${specialist}]`;
+            : ` [DEX best@${attempts}: inv=${invalid} obs=${obscure} sens=${sensitive} col=${colloquial} spec=${specialist}]`;
         }
         console.log(
           `${tag} OK (${puzzle.width}x${puzzle.height}, ${info.wordCount} words, ${sec}s)${dexNote} -> ${info.file}`,
         );
         if (dexSummary && !dexSummary.passed && dexSummary.flagged.length > 0) {
           const preview = dexSummary.flagged
-            .filter((f) => f.status === 'invalid' || f.status === 'obscure')
+            .filter((f) => ['invalid', 'obscure', 'sensitive'].includes(f.status))
             .slice(0, 6)
             .map((f) => `${f.word}(${f.status})`)
             .join(', ');
