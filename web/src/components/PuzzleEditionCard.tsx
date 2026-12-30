@@ -10,6 +10,7 @@ import {
   computeMaxScore,
   computeScoreBreakdown,
   DIFFICULTY_CONFIG,
+  formatScore,
 } from '../lib/scoring';
 import { formatRoDateCompact, formatRoDateLong } from '../lib/romanian';
 import {
@@ -58,7 +59,8 @@ export const PuzzleEditionCard: React.FC<PuzzleEditionCardProps> = ({
     : 0;
   const isDone = canOpen && saved?.status === 'completed';
   const inProgress = canOpen && !isDone && filledCount > 0;
-  const breakdown = canOpen && saved ? computeScoreBreakdown(saved) : null;
+  const breakdown =
+    canOpen && saved ? computeScoreBreakdown(saved, info?.letterCount) : null;
   const scoreDisplay = breakdown ? breakdown.earned : 0;
   const scoreMax = breakdown
     ? breakdown.displayMax
@@ -166,7 +168,7 @@ export const PuzzleEditionCard: React.FC<PuzzleEditionCardProps> = ({
 
         {showScore && (
           <span className={`news-edition-score${isDone ? ' is-done' : ''}`}>
-            {scoreDisplay} / {scoreMax} pct
+            {formatScore(scoreDisplay)} / {formatScore(scoreMax)} pct
           </span>
         )}
       </div>

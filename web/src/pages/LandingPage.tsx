@@ -19,7 +19,11 @@ import {
 } from '../lib/schedule';
 import { useNow } from '../lib/useNow';
 import { getAllSavedPuzzles } from '../lib/storage';
-import { computeDetailedStats, formatRoNumber } from '../lib/stats';
+import {
+  computeDetailedStats,
+  formatCompactRoNumber,
+  formatRoNumber,
+} from '../lib/stats';
 import { useSeo } from '../lib/seo';
 import {
   EditionStamp,
@@ -124,7 +128,17 @@ export const LandingPage: React.FC = () => {
                       {historyStats.completedCount === 1
                         ? 'careu rezolvat'
                         : 'careuri rezolvate'}{' '}
-                      · <strong>{formatRoNumber(historyStats.totalPoints)}</strong> pct
+                      ·{' '}
+                      <strong
+                        title={
+                          historyStats.totalPoints >= 10_000
+                            ? `${formatRoNumber(historyStats.totalPoints)} pct`
+                            : undefined
+                        }
+                      >
+                        {formatCompactRoNumber(historyStats.totalPoints)}
+                      </strong>{' '}
+                      pct
                     </>
                   ) : (
                     'Deschide almanahul edițiilor de final de săptămână'
@@ -303,8 +317,15 @@ export const LandingPage: React.FC = () => {
                 <span className="news-stats-mini-label">Rezolvate</span>
               </div>
               <div className="news-stats-mini-kpi">
-                <span className="news-stats-mini-val">
-                  {formatRoNumber(historyStats.totalPoints)}
+                <span
+                  className="news-stats-mini-val"
+                  title={
+                    historyStats.totalPoints >= 10_000
+                      ? `${formatRoNumber(historyStats.totalPoints)} puncte`
+                      : undefined
+                  }
+                >
+                  {formatCompactRoNumber(historyStats.totalPoints)}
                 </span>
                 <span className="news-stats-mini-label">Puncte</span>
               </div>
@@ -422,8 +443,7 @@ export const LandingPage: React.FC = () => {
                 <h3 className="news-retro-panel-title">Punctaj &amp; Control</h3>
                 <EngravingFountainPen className="news-retro-engraving" />
                 <span className="news-retro-badge">
-                  {DIFFICULTIES.map((d) => DIFFICULTY_CONFIG[d].pointsPerLetter).join(' · ')} pct /
-                  literă
+                  {DIFFICULTIES.map((d) => DIFFICULTY_CONFIG[d].maxScore).join(' · ')} pct
                 </span>
                 <p className="news-retro-desc">
                   Navigare cursivă cu Săgeți, Spațiu pentru direcție, tasta punct pentru mod Ciornă.

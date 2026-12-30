@@ -50,10 +50,14 @@ export interface SavedPuzzleState {
   date: string;
   difficulty: Difficulty;
   cells: Record<string, SavedCell>;
-  /** Achievable score while in progress; earned score once completed */
+  /** Achievable score while in progress (1 decimal precision); finalized integer score once completed */
   score: number;
-  /** Initial total maximum score for the puzzle */
+  /** Initial total maximum score for the puzzle (25 / 50 / 100) */
   maxScore: number;
+  /** Number of playable letter cells in this puzzle (used for proportional scoring) */
+  letterCount?: number;
+  /** Scoring model version (2 = fixed 25/50/100 proportional scoring) */
+  scoringVersion?: number;
   checksUsed: number;
   revealsUsed: number;
   checkWrongCount?: number;

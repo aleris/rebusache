@@ -1,7 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Eraser, Eye, Pencil } from 'lucide-react';
 import type { Difficulty } from '../types/puzzle';
-import { DIFFICULTY_CONFIG } from '../lib/scoring';
+import {
+  computeRevealPenalty,
+  formatScore,
+  getCheckWrongUnitPenalty,
+  getRevealUnitPenalty,
+} from '../lib/scoring';
 import { PopupMenu } from './PopupMenu';
 
 export type PuzzleMenuId = 'nav' | 'check' | 'reveal' | 'clear' | null;
@@ -16,6 +21,7 @@ const DIACRITIC_KEYS: ReadonlyArray<{ ch: string; key: string }> = [
 
 interface ActionToolbarProps {
   difficulty: Difficulty;
+  letterCount?: number;
   draftMode: boolean;
   openMenu: PuzzleMenuId;
   canRevealChar: boolean;
@@ -36,6 +42,7 @@ interface ActionToolbarProps {
 
 export const ActionToolbar: React.FC<ActionToolbarProps> = ({
   difficulty,
+  letterCount,
   draftMode,
   openMenu,
   canRevealChar,
@@ -54,7 +61,8 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
   onInsertDiacritic,
 }) => {
   const [confirmClearAll, setConfirmClearAll] = useState(false);
-  const penalties = DIFFICULTY_CONFIG[difficulty].penalties;
+  const checkUnitPenalty = getCheckWrongUnitPenalty(difficulty, letterCount);
+  const revealUnitPenalty = getRevealUnitPenalty(difficulty, letterCount);
 
   useEffect(() => {
     if (openMenu !== 'clear') {
@@ -62,8 +70,12 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
     }
   }, [openMenu]);
 
-  const charRevealCost = canRevealChar ? penalties.revealPerLetter : 0;
-  const wordRevealCost = activeWordRevealCount * penalties.revealPerLetter;
+  const charRevealCost = canRevealChar ? revealUnitPenalty : 0;
+  const wordRevealCost = computeRevealPenalty(
+    difficulty,
+    activeWordRevealCount,
+    letterCount,
+  );
 
   return (
     <div className="controls-bar">
@@ -87,7 +99,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
           {openMenu === 'check' && (
             <PopupMenu ariaLabel="Meniu verificare" onDismiss={onDismissMenu}>
               <div className="popover-note">
-                Doar literele greșite scad −{penalties.checkWrongPerLetter} pct
+                Doar literele greșite scad ~−{formatScore(checkUnitPenalty)} pct
               </div>
               <button
                 type="button"
@@ -148,7 +160,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
           {openMenu === 'reveal' && (
             <PopupMenu ariaLabel="Meniu dezvăluire" onDismiss={onDismissMenu}>
               <div className="popover-note">
-                −{penalties.revealPerLetter} pct pentru fiecare literă dezvăluită
+                ~−{formatScore(revealUnitPenalty)} pct pentru fiecare literă dezvăluită
               </div>
               <button
                 type="button"
@@ -162,7 +174,9 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
                 <span className="popover-item-label">
                   <span>Litera curentă</span>
                   <span className="popover-penalty">
-                    {charRevealCost > 0 ? `−${charRevealCost} pct` : '0 pct'}
+                    {charRevealCost > 0
+                      ? `−${formatScore(charRevealCost)} pct`
+                      : '0 pct'}
                   </span>
                 </span>
                 <kbd className="btn-kbd">⇧Alt+L</kbd>
@@ -180,7 +194,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
                   <span>Cuvântul curent</span>
                   <span className="popover-penalty">
                     {wordRevealCost > 0
-                      ? `−${wordRevealCost} pct (${activeWordRevealCount} lit.)`
+                      ? `−${formatScore(wordRevealCost)} pct (${activeWordRevealCount} lit.)`
                       : '0 pct'}
                   </span>
                 </span>

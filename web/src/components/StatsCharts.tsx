@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Difficulty } from '../types/puzzle';
-import { DIFFICULTIES, DIFFICULTY_CONFIG } from '../lib/scoring';
+import { DIFFICULTIES, DIFFICULTY_CONFIG, formatScore } from '../lib/scoring';
 import {
   formatDuration,
   formatRoDateShort,
@@ -43,11 +43,12 @@ export const WeeklyPointsChart: React.FC<{
   }
 
   const maxY = Math.max(
-    100,
+    50,
     ...entries.map((e) => Math.max(e.maxPoints, e.totalPoints)),
   );
-  // Round top axis tick cleanly to nearest 100
-  const yCeiling = Math.ceil(maxY / 100) * 100;
+  // Round top axis tick cleanly (50-pt steps up to 200, 100-pt steps above)
+  const yStep = maxY <= 200 ? 50 : 100;
+  const yCeiling = Math.ceil(maxY / yStep) * yStep;
   const activeEntry =
     hoveredIdx !== null
       ? entries[hoveredIdx]
@@ -486,7 +487,7 @@ export const ScoreTiersChart: React.FC<{
       {totalPenalty > 0 && (
         <div className="stats-penalty-block">
           <div className="stats-penalty-head">
-            <span>Penalizări totale: −{formatRoNumber(totalPenalty)} pct</span>
+            <span>Penalizări totale: −{formatScore(totalPenalty)} pct</span>
             <span>
               Verificări {checkShare}% · Dezvăluiri {revealShare}%
             </span>
@@ -496,14 +497,14 @@ export const ScoreTiersChart: React.FC<{
               <div
                 className="stats-penalty-seg is-check"
                 style={{ width: `${checkShare}%` }}
-                title={`Penalizări din verificări: −${totalCheckPenalty} pct`}
+                title={`Penalizări din verificări: −${formatScore(totalCheckPenalty)} pct`}
               />
             )}
             {totalRevealPenalty > 0 && (
               <div
                 className="stats-penalty-seg is-reveal"
                 style={{ width: `${revealShare}%` }}
-                title={`Penalizări din dezvăluiri: −${totalRevealPenalty} pct`}
+                title={`Penalizări din dezvăluiri: −${formatScore(totalRevealPenalty)} pct`}
               />
             )}
           </div>

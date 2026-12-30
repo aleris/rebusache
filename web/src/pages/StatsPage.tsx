@@ -23,6 +23,7 @@ import { useNow } from '../lib/useNow';
 import { getAllSavedPuzzles } from '../lib/storage';
 import {
   computeDetailedStats,
+  formatCompactRoNumber,
   formatRoNumber,
   formatTotalDuration,
 } from '../lib/stats';
@@ -167,8 +168,15 @@ export const StatsPage: React.FC = () => {
               </div>
 
               <div className="news-index-item">
-                <span className="history-stat-value is-accent">
-                  {formatRoNumber(stats.totalPoints)}
+                <span
+                  className="history-stat-value is-accent"
+                  title={
+                    stats.totalPoints >= 10_000
+                      ? `${formatRoNumber(stats.totalPoints)} puncte`
+                      : undefined
+                  }
+                >
+                  {formatCompactRoNumber(stats.totalPoints)}
                 </span>
                 <span className="news-index-label">Puncte acumulate</span>
                 <span className="stats-kpi-sub">
@@ -238,8 +246,15 @@ export const StatsPage: React.FC = () => {
               </div>
 
               <div className="news-index-item">
-                <span className="history-stat-value">
-                  {formatRoNumber(stats.totalLettersFilled)}
+                <span
+                  className="history-stat-value"
+                  title={
+                    stats.totalLettersFilled >= 10_000
+                      ? `${formatRoNumber(stats.totalLettersFilled)} litere`
+                      : undefined
+                  }
+                >
+                  {formatCompactRoNumber(stats.totalLettersFilled)}
                 </span>
                 <span className="news-index-label">Litere completate</span>
                 <span className="stats-kpi-sub">

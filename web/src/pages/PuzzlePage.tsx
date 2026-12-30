@@ -51,13 +51,18 @@ import {
 } from '../lib/romanian';
 import {
   computeCheckWrongPenalty,
+  computeDisplayCurrentMax,
+  computeFinalScore,
   computeMaxScore,
   computeRevealPenalty,
   computeScoreBreakdown,
   DIFFICULTIES,
   DIFFICULTY_CONFIG,
+  formatScore,
+  getCheckWrongUnitPenalty,
+  getRevealUnitPenalty,
   isDifficulty,
-  subtractPenalty,
+  SCORING_VERSION,
 } from '../lib/scoring';
 import {
   createInitialPuzzleState,
@@ -272,24 +277,28 @@ export const PuzzlePage: React.FC = () => {
         );
 
         let existing =
-          loadPuzzleState(targetDate, difficulty) ??
+          loadPuzzleState(targetDate, difficulty, model.playableCellCount) ??
           createInitialPuzzleState(
             targetDate,
             difficulty,
             model.playableCellCount,
           );
 
-        // Migrate untouched older saves to the letter-based max score
+        // Ensure untouched saves match the current fixed max score and exact letter count
         if (
           existing.status === 'in_progress' &&
           existing.checksUsed === 0 &&
           existing.revealsUsed === 0 &&
-          existing.maxScore !== expectedMaxScore
+          (existing.maxScore !== expectedMaxScore ||
+            existing.letterCount !== model.playableCellCount ||
+            existing.scoringVersion !== SCORING_VERSION)
         ) {
           existing = {
             ...existing,
             score: expectedMaxScore,
             maxScore: expectedMaxScore,
+            letterCount: model.playableCellCount,
+            scoringVersion: SCORING_VERSION,
             checkWrongCount: 0,
             checkPenalty: 0,
             revealPenalty: 0,
@@ -381,8 +390,17 @@ export const PuzzlePage: React.FC = () => {
                 };
               }
             }
+            const finalScore = computeFinalScore(
+              next.difficulty,
+              model.playableCellCount,
+              next.revealsUsed,
+              next.checkWrongCount ?? 0,
+            );
             next = {
               ...next,
+              score: finalScore,
+              letterCount: model.playableCellCount,
+              scoringVersion: SCORING_VERSION,
               cells: finalizedCells,
               status: 'completed',
               completedAt: new Date().toISOString(),
@@ -776,16 +794,29 @@ export const PuzzlePage: React.FC = () => {
     }
 
     const ok = charsMatch(saved.value, cell.answer);
-    const penalty = ok ? 0 : computeCheckWrongPenalty(difficulty, 1);
+    const letterCount = model.playableCellCount;
+    const penalty = ok ? 0 : computeCheckWrongPenalty(difficulty, 1, letterCount);
 
     updateState((prev) => {
-      const base = computeScoreBreakdown(prev);
+      const base = computeScoreBreakdown(prev, letterCount);
+      const nextCheckWrong = base.checkWrongCount + (ok ? 0 : 1);
       return {
         ...prev,
-        score: subtractPenalty(prev.score, penalty),
+        letterCount,
+        scoringVersion: SCORING_VERSION,
+        score: computeDisplayCurrentMax(
+          difficulty,
+          letterCount,
+          base.revealedCount,
+          nextCheckWrong,
+        ),
         checksUsed: prev.checksUsed + 1,
-        checkWrongCount: base.checkWrongCount + (ok ? 0 : 1),
-        checkPenalty: base.checkPenalty + penalty,
+        checkWrongCount: nextCheckWrong,
+        checkPenalty: computeCheckWrongPenalty(
+          difficulty,
+          nextCheckWrong,
+          letterCount,
+        ),
         revealPenalty: base.revealPenalty,
         cells: {
           ...prev.cells,
@@ -798,7 +829,7 @@ export const PuzzlePage: React.FC = () => {
     });
 
     showToast(
-      ok ? 'Literă corectă!' : `Literă greșită (−${penalty} pct)`,
+      ok ? 'Literă corectă!' : `Literă greșită (−${formatScore(penalty)} pct)`,
       ok ? 'ok' : 'warn',
     );
     refocusGrid();
@@ -827,10 +858,12 @@ export const PuzzlePage: React.FC = () => {
       }
     }
 
-    const penalty = computeCheckWrongPenalty(difficulty, wrongCount);
+    const letterCount = model.playableCellCount;
+    const penalty = computeCheckWrongPenalty(difficulty, wrongCount, letterCount);
 
     updateState((prev) => {
-      const base = computeScoreBreakdown(prev);
+      const base = computeScoreBreakdown(prev, letterCount);
+      const nextCheckWrong = base.checkWrongCount + wrongCount;
       const nextCells = { ...prev.cells };
       for (const coord of checkable) {
         const key = cellKey(coord.row, coord.col);
@@ -845,10 +878,21 @@ export const PuzzlePage: React.FC = () => {
       }
       return {
         ...prev,
-        score: subtractPenalty(prev.score, penalty),
+        letterCount,
+        scoringVersion: SCORING_VERSION,
+        score: computeDisplayCurrentMax(
+          difficulty,
+          letterCount,
+          base.revealedCount,
+          nextCheckWrong,
+        ),
         checksUsed: prev.checksUsed + 1,
-        checkWrongCount: base.checkWrongCount + wrongCount,
-        checkPenalty: base.checkPenalty + penalty,
+        checkWrongCount: nextCheckWrong,
+        checkPenalty: computeCheckWrongPenalty(
+          difficulty,
+          nextCheckWrong,
+          letterCount,
+        ),
         revealPenalty: base.revealPenalty,
         cells: nextCells,
       };
@@ -857,7 +901,7 @@ export const PuzzlePage: React.FC = () => {
     showToast(
       wrongCount === 0
         ? 'Toate literele verificate sunt corecte!'
-        : `${wrongCount} ${wrongCount === 1 ? 'literă greșită' : 'litere greșite'} (−${penalty} pct)`,
+        : `${wrongCount} ${wrongCount === 1 ? 'literă greșită' : 'litere greșite'} (−${formatScore(penalty)} pct)`,
       wrongCount === 0 ? 'ok' : 'warn',
     );
     refocusGrid();
@@ -888,10 +932,12 @@ export const PuzzlePage: React.FC = () => {
       return;
     }
 
-    const penalty = computeCheckWrongPenalty(difficulty, wrongCount);
+    const letterCount = model.playableCellCount;
+    const penalty = computeCheckWrongPenalty(difficulty, wrongCount, letterCount);
 
     updateState((prev) => {
-      const base = computeScoreBreakdown(prev);
+      const base = computeScoreBreakdown(prev, letterCount);
+      const nextCheckWrong = base.checkWrongCount + wrongCount;
       const nextCells = { ...prev.cells };
       for (const coord of checkable) {
         const cell = model.cells[coord.row][coord.col];
@@ -905,10 +951,21 @@ export const PuzzlePage: React.FC = () => {
       }
       return {
         ...prev,
-        score: subtractPenalty(prev.score, penalty),
+        letterCount,
+        scoringVersion: SCORING_VERSION,
+        score: computeDisplayCurrentMax(
+          difficulty,
+          letterCount,
+          base.revealedCount,
+          nextCheckWrong,
+        ),
         checksUsed: prev.checksUsed + 1,
-        checkWrongCount: base.checkWrongCount + wrongCount,
-        checkPenalty: base.checkPenalty + penalty,
+        checkWrongCount: nextCheckWrong,
+        checkPenalty: computeCheckWrongPenalty(
+          difficulty,
+          nextCheckWrong,
+          letterCount,
+        ),
         revealPenalty: base.revealPenalty,
         cells: nextCells,
       };
@@ -917,7 +974,7 @@ export const PuzzlePage: React.FC = () => {
     showToast(
       wrongCount === 0
         ? 'Careul verificat: nicio greșeală!'
-        : `${wrongCount} ${wrongCount === 1 ? 'literă greșită' : 'litere greșite'} pe careu (−${penalty} pct)`,
+        : `${wrongCount} ${wrongCount === 1 ? 'literă greșită' : 'litere greșite'} pe careu (−${formatScore(penalty)} pct)`,
       wrongCount === 0 ? 'ok' : 'warn',
     );
     refocusGrid();
@@ -935,17 +992,26 @@ export const PuzzlePage: React.FC = () => {
       return;
     }
 
-    const penalty = computeRevealPenalty(difficulty, 1);
+    const letterCount = model.playableCellCount;
+    const penalty = computeRevealPenalty(difficulty, 1, letterCount);
 
     updateState((prev) => {
-      const base = computeScoreBreakdown(prev);
+      const base = computeScoreBreakdown(prev, letterCount);
+      const nextReveals = base.revealedCount + 1;
       return {
         ...prev,
-        score: subtractPenalty(prev.score, penalty),
-        revealsUsed: prev.revealsUsed + 1,
+        letterCount,
+        scoringVersion: SCORING_VERSION,
+        score: computeDisplayCurrentMax(
+          difficulty,
+          letterCount,
+          nextReveals,
+          base.checkWrongCount,
+        ),
+        revealsUsed: nextReveals,
         checkWrongCount: base.checkWrongCount,
         checkPenalty: base.checkPenalty,
-        revealPenalty: base.revealPenalty + penalty,
+        revealPenalty: computeRevealPenalty(difficulty, nextReveals, letterCount),
         cells: {
           ...prev.cells,
           [cell.key]: {
@@ -956,7 +1022,7 @@ export const PuzzlePage: React.FC = () => {
       };
     });
 
-    showToast(`Literă dezvăluită (−${penalty} pct)`);
+    showToast(`Literă dezvăluită (−${formatScore(penalty)} pct)`);
     refocusGrid();
   }, [activeCell, difficulty, model, refocusGrid, savedState, showToast, updateState]);
 
@@ -974,10 +1040,12 @@ export const PuzzlePage: React.FC = () => {
       return;
     }
 
-    const penalty = computeRevealPenalty(difficulty, toReveal.length);
+    const letterCount = model.playableCellCount;
+    const penalty = computeRevealPenalty(difficulty, toReveal.length, letterCount);
 
     updateState((prev) => {
-      const base = computeScoreBreakdown(prev);
+      const base = computeScoreBreakdown(prev, letterCount);
+      const nextReveals = base.revealedCount + toReveal.length;
       const nextCells = { ...prev.cells };
       for (const coord of toReveal) {
         const key = cellKey(coord.row, coord.col);
@@ -990,11 +1058,18 @@ export const PuzzlePage: React.FC = () => {
       const hasWord = prev.revealedWords.includes(activeWord.key);
       return {
         ...prev,
-        score: subtractPenalty(prev.score, penalty),
-        revealsUsed: prev.revealsUsed + toReveal.length,
+        letterCount,
+        scoringVersion: SCORING_VERSION,
+        score: computeDisplayCurrentMax(
+          difficulty,
+          letterCount,
+          nextReveals,
+          base.checkWrongCount,
+        ),
+        revealsUsed: nextReveals,
         checkWrongCount: base.checkWrongCount,
         checkPenalty: base.checkPenalty,
-        revealPenalty: base.revealPenalty + penalty,
+        revealPenalty: computeRevealPenalty(difficulty, nextReveals, letterCount),
         revealedWords: hasWord
           ? prev.revealedWords
           : [...prev.revealedWords, activeWord.key],
@@ -1005,7 +1080,7 @@ export const PuzzlePage: React.FC = () => {
     showToast(
       `Cuvânt dezvăluit: ${toReveal.length} ${
         toReveal.length === 1 ? 'literă' : 'litere'
-      } (−${penalty} pct)`,
+      } (−${formatScore(penalty)} pct)`,
     );
     refocusGrid();
   }, [activeWord, difficulty, model, refocusGrid, savedState, showToast, updateState]);
@@ -1343,7 +1418,14 @@ export const PuzzlePage: React.FC = () => {
         ? 'hard'
         : null;
 
-  const penalties = DIFFICULTY_CONFIG[difficulty].penalties;
+  const checkUnitPenalty = getCheckWrongUnitPenalty(
+    difficulty,
+    model?.playableCellCount,
+  );
+  const revealUnitPenalty = getRevealUnitPenalty(
+    difficulty,
+    model?.playableCellCount,
+  );
 
   return (
     <div className="broadsheet-shell puzzle-shell">
@@ -1373,6 +1455,7 @@ export const PuzzlePage: React.FC = () => {
             {savedState && (
               <ScorePill
                 savedState={savedState}
+                letterCount={model?.playableCellCount}
                 onRequestCloseMenus={handleCloseMenu}
               />
             )}
@@ -1679,6 +1762,7 @@ export const PuzzlePage: React.FC = () => {
               {/* Newspaper press action bar + Romanian diacritics */}
               <ActionToolbar
                 difficulty={difficulty}
+                letterCount={model.playableCellCount}
                 draftMode={draftMode}
                 openMenu={openMenu}
                 canRevealChar={canRevealChar}
@@ -1781,14 +1865,14 @@ export const PuzzlePage: React.FC = () => {
 
                 <span className="kbd">Alt+V · L / C / ⇧V</span>
                 <span>
-                  Meniu Verifică · literă / cuvânt / tot careul (−{penalties.checkWrongPerLetter}{' '}
-                  pct / greșeală)
+                  Meniu Verifică · literă / cuvânt / tot careul (~−
+                  {formatScore(checkUnitPenalty)} pct / greșeală)
                 </span>
 
                 <span className="kbd">Alt+D · ⇧L / ⇧C</span>
                 <span>
-                  Meniu Dezvăluie · literă / cuvânt (−{penalties.revealPerLetter}{' '}
-                  pct / literă)
+                  Meniu Dezvăluie · literă / cuvânt (~−
+                  {formatScore(revealUnitPenalty)} pct / literă)
                 </span>
 
                 <span className="kbd">Alt+G · ⌫ / ⇧⌫</span>

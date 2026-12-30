@@ -1,5 +1,11 @@
 import type { Difficulty, SavedPuzzleState } from '../types/puzzle';
-import { computeMaxScore, DIFFICULTIES } from './scoring';
+import {
+  computeMaxScore,
+  DIFFICULTIES,
+  migrateSavedPuzzleState,
+  resolveLetterCount,
+  SCORING_VERSION,
+} from './scoring';
 import { getCycleAnchorFriday, getPreviousCycleFriday } from './schedule';
 import { getLocalIsoDate } from './romanian';
 
@@ -15,12 +21,15 @@ export function createInitialPuzzleState(
   playableLetterCount?: number,
 ): SavedPuzzleState {
   const maxScore = computeMaxScore(difficulty, playableLetterCount);
+  const letterCount = resolveLetterCount(difficulty, playableLetterCount);
   return {
     date,
     difficulty,
     cells: {},
     score: maxScore,
     maxScore,
+    letterCount,
+    scoringVersion: SCORING_VERSION,
     checksUsed: 0,
     revealsUsed: 0,
     checkWrongCount: 0,
@@ -36,13 +45,19 @@ export function createInitialPuzzleState(
 export function loadPuzzleState(
   date: string,
   difficulty: Difficulty,
+  knownLetterCount?: number,
 ): SavedPuzzleState | null {
   try {
-    const raw = window.localStorage.getItem(storageKey(date, difficulty));
+    const key = storageKey(date, difficulty);
+    const raw = window.localStorage.getItem(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as SavedPuzzleState;
     if (!parsed || typeof parsed !== 'object' || !parsed.cells) return null;
-    return parsed;
+    const { state, migrated } = migrateSavedPuzzleState(parsed, knownLetterCount);
+    if (migrated) {
+      window.localStorage.setItem(key, JSON.stringify(state));
+    }
+    return state;
   } catch {
     return null;
   }
@@ -65,14 +80,23 @@ export function savePuzzleState(state: SavedPuzzleState): void {
 export function getAllSavedPuzzles(): Record<string, SavedPuzzleState> {
   const results: Record<string, SavedPuzzleState> = {};
   try {
+    const keys: string[] = [];
     for (let i = 0; i < window.localStorage.length; i++) {
       const key = window.localStorage.key(i);
-      if (!key || !key.startsWith(PUZZLE_PREFIX)) continue;
+      if (key && key.startsWith(PUZZLE_PREFIX)) {
+        keys.push(key);
+      }
+    }
+    for (const key of keys) {
       const raw = window.localStorage.getItem(key);
       if (!raw) continue;
       const parsed = JSON.parse(raw) as SavedPuzzleState;
       if (parsed?.date && parsed?.difficulty) {
-        results[`${parsed.date}:${parsed.difficulty}`] = parsed;
+        const { state, migrated } = migrateSavedPuzzleState(parsed);
+        if (migrated) {
+          window.localStorage.setItem(key, JSON.stringify(state));
+        }
+        results[`${state.date}:${state.difficulty}`] = state;
       }
     }
   } catch {

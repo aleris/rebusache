@@ -33,7 +33,7 @@ import {
 } from '../lib/schedule';
 import { useNow } from '../lib/useNow';
 import { computeHistorySummary, getAllSavedPuzzles } from '../lib/storage';
-import { formatRoNumber } from '../lib/stats';
+import { formatCompactRoNumber, formatRoNumber } from '../lib/stats';
 import { useSeo } from '../lib/seo';
 import {
   CrosswordSealIcon,
@@ -353,8 +353,15 @@ export const HistoryPage: React.FC = () => {
                 <span className="news-index-label">În lucru</span>
               </div>
               <div className="news-index-item">
-                <span className="history-stat-value is-accent">
-                  {formatRoNumber(summary.totalPoints)}
+                <span
+                  className="history-stat-value is-accent"
+                  title={
+                    summary.totalPoints >= 10_000
+                      ? `${formatRoNumber(summary.totalPoints)} puncte`
+                      : undefined
+                  }
+                >
+                  {formatCompactRoNumber(summary.totalPoints)}
                 </span>
                 <span className="news-index-label">Puncte acumulate</span>
               </div>

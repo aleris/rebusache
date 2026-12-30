@@ -1,9 +1,10 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { SavedPuzzleState } from '../types/puzzle';
-import { computeScoreBreakdown, DIFFICULTY_CONFIG } from '../lib/scoring';
+import { computeScoreBreakdown, formatScore } from '../lib/scoring';
 
 interface ScorePillProps {
   savedState: SavedPuzzleState;
+  letterCount?: number;
   onRequestCloseMenus?: () => void;
 }
 
@@ -16,6 +17,7 @@ function formatRoLetters(count: number): string {
 
 export const ScorePill: React.FC<ScorePillProps> = ({
   savedState,
+  letterCount,
   onRequestCloseMenus,
 }) => {
   const [hovered, setHovered] = useState(false);
@@ -27,8 +29,7 @@ export const ScorePill: React.FC<ScorePillProps> = ({
   const tooltipId = useId();
 
   const isOpen = hovered || pinned || focused;
-  const breakdown = computeScoreBreakdown(savedState);
-  const penalties = DIFFICULTY_CONFIG[savedState.difficulty].penalties;
+  const breakdown = computeScoreBreakdown(savedState, letterCount);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -99,13 +100,23 @@ export const ScorePill: React.FC<ScorePillProps> = ({
     }
   };
 
+  const displayScoreText = formatScore(breakdown.displayScore);
+  const displayMaxText = formatScore(breakdown.displayMax);
+  const totalMaxText = formatScore(breakdown.totalMax);
+  const currentMaxText = formatScore(breakdown.currentMax);
+  const earnedText = formatScore(breakdown.earned);
+  const penaltyHeaderText = formatScore(
+    breakdown.isCompleted ? breakdown.rawTotalPenalty : breakdown.totalPenalty,
+  );
+  const projectedFinalText = formatScore(breakdown.projectedFinalScore);
+
   const ariaLabel = breakdown.isCompleted
     ? breakdown.hasPenalty
-      ? `Punctaj final: ${breakdown.earned} din ${breakdown.totalMax} puncte (penalizări: −${breakdown.totalPenalty} pct). Detalii punctaj`
-      : `Punctaj final: ${breakdown.earned} din ${breakdown.totalMax} puncte, fără penalizări. Detalii punctaj`
+      ? `Punctaj final: ${earnedText} din ${totalMaxText} puncte (penalizări: −${penaltyHeaderText} pct). Detalii punctaj`
+      : `Punctaj final: ${earnedText} din ${totalMaxText} puncte, fără penalizări. Detalii punctaj`
     : breakdown.hasPenalty
-      ? `Punctaj curent: ${breakdown.earned} din ${breakdown.currentMax} puncte disponibile (maxim inițial ${breakdown.totalMax} pct, penalizări −${breakdown.totalPenalty} pct). Detalii punctaj`
-      : `Punctaj curent: ${breakdown.earned} din ${breakdown.currentMax} puncte disponibile, fără penalizări. Detalii punctaj`;
+      ? `Punctaj curent: ${earnedText} din ${currentMaxText} puncte disponibile (maxim inițial ${totalMaxText} pct, penalizări −${penaltyHeaderText} pct). Detalii punctaj`
+      : `Punctaj curent: ${earnedText} din ${currentMaxText} puncte disponibile, fără penalizări. Detalii punctaj`;
 
   const pillClasses = [
     'puzzle-score-pill',
@@ -133,8 +144,8 @@ export const ScorePill: React.FC<ScorePillProps> = ({
         onFocus={handleFocus}
         onBlur={() => setFocused(false)}
       >
-        <span className="score-val">{breakdown.displayScore}</span>
-        <span className="score-max">/ {breakdown.displayMax}</span>
+        <span className="score-val">{displayScoreText}</span>
+        <span className="score-max">/ {displayMaxText}</span>
         <span className="score-unit">pct</span>
       </button>
 
@@ -152,18 +163,18 @@ export const ScorePill: React.FC<ScorePillProps> = ({
               <>
                 <div className="score-pop-row">
                   <span>Punctaj curent</span>
-                  <span className="score-pop-val">{breakdown.earned} pct</span>
+                  <span className="score-pop-val">{earnedText} pct</span>
                 </div>
                 <div className="score-pop-row">
                   <span>Maxim inițial (total)</span>
-                  <span className="score-pop-val">{breakdown.totalMax} pct</span>
+                  <span className="score-pop-val">{totalMaxText} pct</span>
                 </div>
                 <div className="score-pop-row">
                   <span>Maxim actual</span>
                   <span
                     className={`score-pop-val${breakdown.hasPenalty ? ' score-pop-penalty' : ''}`}
                   >
-                    {breakdown.currentMax} pct
+                    {currentMaxText} pct
                   </span>
                 </div>
               </>
@@ -171,12 +182,12 @@ export const ScorePill: React.FC<ScorePillProps> = ({
               <>
                 <div className="score-pop-row">
                   <span>Maxim inițial (total)</span>
-                  <span className="score-pop-val">{breakdown.totalMax} pct</span>
+                  <span className="score-pop-val">{totalMaxText} pct</span>
                 </div>
                 <div className="score-pop-row">
                   <span>Punctaj obținut</span>
                   <span className="score-pop-val score-pop-ok">
-                    {breakdown.earned} pct
+                    {earnedText} pct
                   </span>
                 </div>
               </>
@@ -189,7 +200,7 @@ export const ScorePill: React.FC<ScorePillProps> = ({
                 <div className="score-pop-row score-pop-row-strong">
                   <span>Penalizări</span>
                   <span className="score-pop-val score-pop-penalty">
-                    −{breakdown.totalPenalty} pct
+                    −{penaltyHeaderText} pct
                   </span>
                 </div>
 
@@ -198,12 +209,12 @@ export const ScorePill: React.FC<ScorePillProps> = ({
                     <span className="score-pop-label-stack">
                       <span>Verificări greșite</span>
                       <span className="score-pop-sub">
-                        {formatRoLetters(breakdown.checkWrongCount)} × −
-                        {penalties.checkWrongPerLetter} pct
+                        {formatRoLetters(breakdown.checkWrongCount)} × ~−
+                        {formatScore(breakdown.checkWrongUnitPenalty)} pct
                       </span>
                     </span>
                     <span className="score-pop-val score-pop-penalty">
-                      −{breakdown.checkPenalty} pct
+                      −{formatScore(breakdown.checkPenalty)} pct
                     </span>
                   </div>
                 )}
@@ -213,12 +224,12 @@ export const ScorePill: React.FC<ScorePillProps> = ({
                     <span className="score-pop-label-stack">
                       <span>Litere dezvăluite</span>
                       <span className="score-pop-sub">
-                        {formatRoLetters(breakdown.revealedCount)} × −
-                        {penalties.revealPerLetter} pct
+                        {formatRoLetters(breakdown.revealedCount)} × ~−
+                        {formatScore(breakdown.revealUnitPenalty)} pct
                       </span>
                     </span>
                     <span className="score-pop-val score-pop-penalty">
-                      −{breakdown.revealPenalty} pct
+                      −{formatScore(breakdown.revealPenalty)} pct
                     </span>
                   </div>
                 )}
@@ -229,22 +240,37 @@ export const ScorePill: React.FC<ScorePillProps> = ({
                   </div>
                 )}
 
-                {!breakdown.isCompleted && (
+                {!breakdown.isCompleted ? (
                   <>
                     <div className="score-pop-divider" role="separator" />
                     <div className="score-pop-note">
-                      {breakdown.currentMax > 0
-                        ? `Primești ${breakdown.currentMax} pct la rezolvarea completă.`
+                      {breakdown.projectedFinalScore > 0
+                        ? breakdown.wasCappedBelowPerfect
+                          ? `Primești ${projectedFinalText} pct la final (maxim ${projectedFinalText} pct cu penalizări).`
+                          : breakdown.projectedFinalScore !== breakdown.currentMax
+                            ? `Primești ${projectedFinalText} pct la final (rotunjit la întreg din ${currentMaxText} pct).`
+                            : `Primești ${projectedFinalText} pct la rezolvarea completă.`
                         : 'Rezolvă careul pentru a-l marca finalizat (0 pct).'}
                     </div>
                   </>
+                ) : (
+                  breakdown.wasRoundedAtCompletion && (
+                    <>
+                      <div className="score-pop-divider" role="separator" />
+                      <div className="score-pop-note">
+                        {breakdown.wasCappedBelowPerfect
+                          ? `Rotunjit la întreg: ${earnedText} pct (maxim ${earnedText} pct cu penalizări).`
+                          : `Punctaj rotunjit la întreg din ${currentMaxText} pct → ${earnedText} pct.`}
+                      </div>
+                    </>
+                  )
                 )}
               </>
             ) : (
               <div className="score-pop-note">
                 {breakdown.isCompleted
                   ? 'Rezolvat fără penalizări — punctaj maxim!'
-                  : `Nicio penalizare până acum. Primești ${breakdown.currentMax} pct la rezolvarea completă.`}
+                  : `Nicio penalizare până acum. Primești ${totalMaxText} pct la rezolvarea completă.`}
               </div>
             )}
           </div>

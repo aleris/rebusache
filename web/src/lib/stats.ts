@@ -3,7 +3,12 @@ import type {
   PuzzleManifest,
   SavedPuzzleState,
 } from '../types/puzzle';
-import { computeMaxScore, computeScoreBreakdown, DIFFICULTIES } from './scoring';
+import {
+  computeMaxScore,
+  computeScoreBreakdown,
+  DIFFICULTIES,
+  roundToTenth,
+} from './scoring';
 import {
   getActiveCycleFriday,
   getCycleAnchorFriday,
@@ -170,7 +175,55 @@ export function formatTotalDuration(totalSeconds: number): string {
 }
 
 export function formatRoNumber(value: number): string {
-  return value.toLocaleString('ro-RO');
+  if (!Number.isFinite(value)) return '0';
+  const rounded = Math.round(value);
+  if (rounded === 0) return '0';
+  const sign = rounded < 0 ? '−' : '';
+  const digits = Math.abs(rounded).toString();
+  return `${sign}${digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
+}
+
+/**
+ * Formats large cumulative counters compactly once they reach `threshold` (default 10.000):
+ * - < 10.000 -> exact Romanian integer ("9.999")
+ * - 10.000..99.949 -> 1 decimal with `k`, omitting `,0` ("10k", "12,5k", "99,9k")
+ * - 99.950..999.499 -> whole `k` ("100k", "156k")
+ * - >= 999.500 -> `M` ("1M", "1,2M", "12,5M", "125M")
+ */
+export function formatCompactRoNumber(
+  value: number,
+  threshold = 10_000,
+): string {
+  if (!Number.isFinite(value)) return '0';
+  const rounded = Math.round(value);
+  if (rounded === 0) return '0';
+  const sign = rounded < 0 ? '−' : '';
+  const abs = Math.abs(rounded);
+
+  if (abs < threshold) {
+    return formatRoNumber(rounded);
+  }
+
+  if (abs < 999_500) {
+    if (abs < 99_950) {
+      const kTenths = Math.round(abs / 100); // tenths of a thousand
+      const whole = Math.floor(kTenths / 10);
+      const tenth = kTenths % 10;
+      return tenth > 0 ? `${sign}${whole},${tenth}k` : `${sign}${whole}k`;
+    }
+    return `${sign}${Math.round(abs / 1_000)}k`;
+  }
+
+  if (abs < 99_950_000) {
+    const mTenths = Math.round(abs / 100_000);
+    const whole = Math.floor(mTenths / 10);
+    const tenth = mTenths % 10;
+    return tenth > 0 ? `${sign}${whole},${tenth}M` : `${sign}${whole}M`;
+  }
+
+  const millions = Math.round(abs / 1_000_000);
+  const wholeStr = millions.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return `${sign}${wholeStr}M`;
 }
 
 export function computeDetailedStats(
@@ -286,8 +339,8 @@ export function computeDetailedStats(
       diffRevealsSum[state.difficulty] += reveals;
 
       const breakdown = computeScoreBreakdown(state);
-      totalCheckPenalty += breakdown.checkPenalty;
-      totalRevealPenalty += breakdown.revealPenalty;
+      totalCheckPenalty = roundToTenth(totalCheckPenalty + breakdown.checkPenalty);
+      totalRevealPenalty = roundToTenth(totalRevealPenalty + breakdown.revealPenalty);
 
       const isPerfect = maxScore > 0 && score >= maxScore;
       if (isPerfect) {
