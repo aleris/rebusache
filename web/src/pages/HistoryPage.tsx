@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
+  ArrowRight,
+  BarChart3,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
@@ -11,7 +13,6 @@ import { loadManifest } from '../lib/api';
 import { isDevPreviewEnabled } from '../lib/devParams';
 import { computeMaxScore, DIFFICULTIES, DIFFICULTY_CONFIG } from '../lib/scoring';
 import {
-  formatRoDateCompact,
   formatRoDateLong,
   formatRoMonthYear,
   formatRoWeekendRange,
@@ -32,6 +33,7 @@ import {
 } from '../lib/schedule';
 import { useNow } from '../lib/useNow';
 import { computeHistorySummary, getAllSavedPuzzles } from '../lib/storage';
+import { formatRoNumber } from '../lib/stats';
 import { useSeo } from '../lib/seo';
 import {
   CrosswordSealIcon,
@@ -308,6 +310,10 @@ export const HistoryPage: React.FC = () => {
             </span>
           </div>
           <div className="puzzle-masthead-right">
+            <Link to="/stats" className="news-btn">
+              <BarChart3 size={13} />
+              <span>Statistici</span>
+            </Link>
             <Link to="/" className="news-btn">
               ← Pagina principală
             </Link>
@@ -331,69 +337,39 @@ export const HistoryPage: React.FC = () => {
         ) : (
           <>
             <section
-              className="news-index-strip history-stats"
-              aria-label="Statistici personale"
+              className="news-index-strip history-stats-compact"
+              aria-label="Sumar statistici personale"
             >
               <div className="news-index-item">
                 <span className="history-stat-value is-accent">
-                  {summary.completedCount}
+                  {formatRoNumber(summary.completedCount)}
                 </span>
                 <span className="news-index-label">Careuri rezolvate</span>
               </div>
               <div className="news-index-item">
                 <span className="history-stat-value">
-                  {summary.inProgressCount}
+                  {formatRoNumber(summary.inProgressCount)}
                 </span>
                 <span className="news-index-label">În lucru</span>
               </div>
               <div className="news-index-item">
-                <span className="history-stat-value is-accent">{summary.totalPoints}</span>
+                <span className="history-stat-value is-accent">
+                  {formatRoNumber(summary.totalPoints)}
+                </span>
                 <span className="news-index-label">Puncte acumulate</span>
-              </div>
-              <div className="news-index-item">
-                <span className="history-stat-value">
-                  {summary.activeWeekends}
-                </span>
-                <span className="news-index-label">
-                  Săptămâni unde ai careuri finalizate
-                </span>
-              </div>
-              <div className="news-index-item">
-                <span className="history-stat-value history-stat-date">
-                  {summary.firstSolvedDate
-                    ? formatRoDateCompact(summary.firstSolvedDate)
-                    : '—'}
-                </span>
-                <span className="news-index-label">Prima rezolvare</span>
               </div>
               <div className="news-index-item">
                 <span className="history-stat-value">
                   {summary.longestStreak}
                 </span>
-                <span className="news-index-label">
-                  Serie maximă (săptămâni)
-                </span>
+                <span className="news-index-label">Serie maximă (săpt.)</span>
               </div>
-              <div className="news-index-item">
-                <span className="history-stat-value">
-                  {summary.perfectWeekends}
-                </span>
-                <span className="news-index-label">
-                  Săptămâni cu toate nivelurile
-                </span>
-              </div>
-              <div className="news-index-item">
-                <span
-                  className="history-stat-value history-stat-breakdown"
-                  title="Careuri rezolvate: ușor · mediu · greu"
-                >
-                  {summary.completedByDifficulty.easy} ·{' '}
-                  {summary.completedByDifficulty.medium} ·{' '}
-                  {summary.completedByDifficulty.hard}
-                </span>
-                <span className="news-index-label">
-                  Ușor · Mediu · Greu
-                </span>
+              <div className="history-stats-action">
+                <Link to="/stats" className="news-btn active history-stats-btn">
+                  <BarChart3 size={14} />
+                  <span>Statistici complete</span>
+                  <ArrowRight size={13} />
+                </Link>
               </div>
             </section>
 

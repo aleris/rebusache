@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
+  BarChart3,
   CalendarDays,
   Check,
   ChevronLeft,
@@ -1492,6 +1493,20 @@ export const PuzzlePage: React.FC = () => {
                   </Link>
 
                   <Link
+                    to="/stats"
+                    role="menuitem"
+                    className="popover-item"
+                    onClick={() => setOpenMenu(null)}
+                  >
+                    <span className="popover-item-main">
+                      <span className="popover-icon" aria-hidden="true">
+                        <BarChart3 size={14} strokeWidth={2} />
+                      </span>
+                      <span className="popover-text">Statistici</span>
+                    </span>
+                  </Link>
+
+                  <Link
                     to="/"
                     role="menuitem"
                     className="popover-item"
@@ -1629,6 +1644,9 @@ export const PuzzlePage: React.FC = () => {
                         Următorul: {DIFFICULTY_CONFIG[nextDifficulty].label}
                       </Link>
                     )}
+                    <Link to="/stats" className="news-btn">
+                      Statistici
+                    </Link>
                     <Link to="/history" className="news-btn">
                       Istoric
                     </Link>

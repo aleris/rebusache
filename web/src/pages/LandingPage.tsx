@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, CalendarDays, Clock } from 'lucide-react';
+import { ArrowRight, BarChart3, CalendarDays, Clock } from 'lucide-react';
 import { loadManifest } from '../lib/api';
 import { isDevPreviewEnabled } from '../lib/devParams';
 import { DIFFICULTIES, DIFFICULTY_CONFIG } from '../lib/scoring';
@@ -18,7 +18,8 @@ import {
   resolveDisplayCycleFriday,
 } from '../lib/schedule';
 import { useNow } from '../lib/useNow';
-import { computeHistorySummary, getAllSavedPuzzles } from '../lib/storage';
+import { getAllSavedPuzzles } from '../lib/storage';
+import { computeDetailedStats, formatRoNumber } from '../lib/stats';
 import { useSeo } from '../lib/seo';
 import {
   EditionStamp,
@@ -30,13 +31,12 @@ import {
   MastheadCrest,
 } from '../components/NewspaperOrnaments';
 import { PuzzleEditionCard } from '../components/PuzzleEditionCard';
+import { MiniDifficultyBars } from '../components/StatsCharts';
 
 export const LandingPage: React.FC = () => {
   const [savedMap] = useState(() => getAllSavedPuzzles());
   const now = useNow();
   const previewMode = isDevPreviewEnabled();
-
-  const historyStats = useMemo(() => computeHistorySummary(savedMap), [savedMap]);
 
   useSeo();
 
@@ -48,6 +48,11 @@ export const LandingPage: React.FC = () => {
     [releaseCutoff],
   );
   const { manifest, error } = manifestState;
+
+  const historyStats = useMemo(
+    () => computeDetailedStats(savedMap, manifest, now, previewMode),
+    [savedMap, manifest, now, previewMode],
+  );
 
   const weekCycleFriday = getWeekCycleFriday(now);
   const activeCycleFriday = getActiveCycleFriday(now);
@@ -119,7 +124,7 @@ export const LandingPage: React.FC = () => {
                       {historyStats.completedCount === 1
                         ? 'careu rezolvat'
                         : 'careuri rezolvate'}{' '}
-                      · <strong>{historyStats.totalPoints}</strong> pct
+                      · <strong>{formatRoNumber(historyStats.totalPoints)}</strong> pct
                     </>
                   ) : (
                     'Deschide almanahul edițiilor de final de săptămână'
@@ -261,6 +266,78 @@ export const LandingPage: React.FC = () => {
               )}
             </div>
           </div>
+
+          {/* Compact Statistics & Progress Panel */}
+          <Link
+            to="/stats"
+            className="news-stats-panel"
+            aria-label="Deschide pagina de statistici personale"
+          >
+            <div className="news-stats-panel-lead">
+              <div className="news-stats-panel-kicker">
+                <BarChart3 size={13} />
+                <span>Bilanțul Tău · Statistici &amp; Grafice</span>
+              </div>
+              {historyStats.completedCount > 0 ? (
+                <p className="news-stats-panel-copy">
+                  Evoluția ta pe ediții, timpi medii, acuratețe și recorduri salvate local.
+                </p>
+              ) : (
+                <p className="news-stats-panel-copy">
+                  {historyStats.inProgressCount > 0
+                    ? `Ai ${historyStats.inProgressCount} ${
+                        historyStats.inProgressCount === 1
+                          ? 'careu în lucru'
+                          : 'careuri în lucru'
+                      }. Finalizează-l pentru a-ți vedea graficele și recordurile.`
+                    : 'Urmărește-ți progresul, timpii de rezolvare, acuratețea și seriile de weekend.'}
+                </p>
+              )}
+            </div>
+
+            <div className="news-stats-panel-metrics">
+              <div className="news-stats-mini-kpi">
+                <span className="news-stats-mini-val is-accent">
+                  {formatRoNumber(historyStats.completedCount)}
+                </span>
+                <span className="news-stats-mini-label">Rezolvate</span>
+              </div>
+              <div className="news-stats-mini-kpi">
+                <span className="news-stats-mini-val">
+                  {formatRoNumber(historyStats.totalPoints)}
+                </span>
+                <span className="news-stats-mini-label">Puncte</span>
+              </div>
+              <div className="news-stats-mini-kpi">
+                <span className="news-stats-mini-val">
+                  {historyStats.averageScorePct !== null
+                    ? `${historyStats.averageScorePct}%`
+                    : '—'}
+                </span>
+                <span className="news-stats-mini-label">Randament</span>
+              </div>
+              <div className="news-stats-mini-kpi">
+                <span className="news-stats-mini-val">
+                  {historyStats.longestStreak}
+                </span>
+                <span className="news-stats-mini-label">Serie max.</span>
+              </div>
+              <MiniDifficultyBars
+                completedByDifficulty={{
+                  easy: historyStats.byDifficulty.easy.completed,
+                  medium: historyStats.byDifficulty.medium.completed,
+                  hard: historyStats.byDifficulty.hard.completed,
+                }}
+              />
+            </div>
+
+            <div className="news-stats-panel-cta">
+              <span className="news-open-cta">
+                <span>Vezi statistici</span>
+                <ArrowRight size={13} />
+              </span>
+            </div>
+          </Link>
         </section>
 
         <FleuronDivider className="news-fleuron" />
