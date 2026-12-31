@@ -10,7 +10,7 @@
  */
 
 import { execFile, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -46,11 +46,11 @@ const DIFFICULTY_PRESETS = {
     label: 'Ușor',
     words: 'ro_freq',
     minScore: 60,
-    wordBias: 3.5,
+    wordBias: 2.0,
     bestOf: 12,
     attemptTime: 3,
     maxTime: 25,
-    maxGridAttempts: 6,
+    maxGridAttempts: 12,
     dexGate: {
       maxInvalid: 0,
       maxObscure: 0,
@@ -66,7 +66,7 @@ const DIFFICULTY_PRESETS = {
     label: 'Echilibrat',
     words: 'ro_freq',
     minScore: 40,
-    wordBias: 2.5,
+    wordBias: 1.5,
     bestOf: 4,
     attemptTime: 3,
     maxTime: 30,
@@ -86,7 +86,7 @@ const DIFFICULTY_PRESETS = {
     label: 'Greu',
     words: 'ro_freq',
     minScore: 40,
-    wordBias: 1.5,
+    wordBias: 1.0,
     bestOf: 3,
     attemptTime: 2,
     maxTime: 30,
@@ -293,6 +293,285 @@ function deriveSeed(dateIso, difficulty, salt, attempt = 0) {
   return (h1 & 0x001fffff) * 0x100000000 + (h2 >>> 0) || 1;
 }
 
+// -------------------- Dataset history, recency & clue similarity --------------------
+
+const RECENCY_WORDLIST_DIR = join(REPO_ROOT, '.cache', 'recency-wordlists');
+
+const CLUE_SIMILARITY_JACCARD = 0.65;
+const CLUE_SIMILARITY_CONTAINMENT = 0.9;
+const CLUE_SIMILARITY_MIN_TOKENS = 4;
+const CLUE_SIMILARITY_LONGEST_RUN = 5;
+
+const scoredWordlistCache = new Map();
+
+function slotKey(date, difficulty) {
+  return `${date}|${difficulty}`;
+}
+
+function daysBetweenIso(a, b) {
+  return Math.abs(parseIsoDateStrict(a) - parseIsoDateStrict(b)) / 86_400_000;
+}
+
+function normalizeAnswerKey(answer, foldDiacritics = false) {
+  const upper = normalizeRomanianText(answer).toLocaleUpperCase('ro-RO');
+  return foldDiacritics ? foldRomanian(upper) : upper;
+}
+
+function makeClueRecord(answer, clueText) {
+  const clue = normalizeRomanianText(clueText);
+  const normalized = normalizeForCopyCheck(clue);
+  const tokens = normalized.split(' ').filter(Boolean);
+  return {
+    answer: normalizeRomanianText(answer),
+    clue,
+    normalized,
+    tokens,
+    tokenSet: new Set(tokens),
+  };
+}
+
+function puzzleHistoryRecord(puzzle, foldDiacritics = false) {
+  const entries = [...puzzle.across, ...puzzle.down];
+  return {
+    date: puzzle.date,
+    difficulty: puzzle.difficulty,
+    words: new Set(entries.map((e) => normalizeAnswerKey(e.answer, foldDiacritics))),
+    clues: entries.map((e) => makeClueRecord(e.answer, e.clue)),
+  };
+}
+
+function loadHistoryStore(outputDir, manifest, obfKey, excludeKeys, foldDiacritics = false) {
+  const store = new Map();
+  for (const [date, dayEntry] of Object.entries(manifest.days)) {
+    for (const diff of DIFFICULTIES) {
+      const info = dayEntry?.[diff];
+      if (!info) continue;
+      const key = slotKey(date, diff);
+      if (excludeKeys.has(key)) continue;
+      const fullPath = resolvePublicFile(outputDir, info.file);
+      if (!existsSync(fullPath)) continue;
+      try {
+        const raw = JSON.parse(readFileSync(fullPath, 'utf8'));
+        const puzzle = decodePuzzle(raw, date, diff, obfKey);
+        store.set(key, puzzleHistoryRecord(puzzle, foldDiacritics));
+      } catch (err) {
+        console.warn(
+          `[warn] Could not decode ${relative(REPO_ROOT, fullPath)} for history: ${
+            err instanceof Error ? err.message : String(err)
+          }`,
+        );
+      }
+    }
+  }
+  return store;
+}
+
+function computeNearestWordUsage(historyStore, date) {
+  const nearest = new Map();
+  for (const slot of historyStore.values()) {
+    const distance = daysBetweenIso(date, slot.date);
+    for (const word of slot.words) {
+      const prev = nearest.get(word);
+      if (prev === undefined || distance < prev) nearest.set(word, distance);
+    }
+  }
+  return nearest;
+}
+
+function resolveDifficultyWordParams(difficulty, opts) {
+  const preset = DIFFICULTY_PRESETS[difficulty];
+  const wordlist = opts.wordsByDiff[difficulty] || opts.wordsAll || preset.words;
+  const isScored = wordlist === 'ro_freq' || wordlist.includes('freq');
+  return {
+    preset,
+    wordlist,
+    isScored,
+    minScore: opts.minScore !== null ? opts.minScore : isScored ? preset.minScore : 0,
+    wordBias: opts.wordBias !== null ? opts.wordBias : isScored ? preset.wordBias : 0,
+    bestOf: opts.bestOf !== null ? opts.bestOf : isScored ? preset.bestOf : 1,
+  };
+}
+
+function resolveScoredWordlistPath(wordlist, wordsDir) {
+  if (existsSync(wordlist)) {
+    return wordlist.endsWith('.txt') ? wordlist : null;
+  }
+  const txtPath = join(wordsDir, `${wordlist}.txt`);
+  return existsSync(txtPath) ? txtPath : null;
+}
+
+function loadScoredWordlist(filePath) {
+  if (scoredWordlistCache.has(filePath)) return scoredWordlistCache.get(filePath);
+  let parsed = null;
+  try {
+    const lines = readFileSync(filePath, 'utf8').split(/\r?\n/);
+    const entries = [];
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('#')) continue;
+      const [word, scoreRaw] = trimmed.split('\t');
+      const score = Number(scoreRaw);
+      if (!word || !Number.isFinite(score)) continue;
+      entries.push({ word, score });
+    }
+    if (entries.length > 0) parsed = entries;
+  } catch {
+    parsed = null;
+  }
+  scoredWordlistCache.set(filePath, parsed);
+  return parsed;
+}
+
+function prepareTaskGeneration({
+  date,
+  difficulty,
+  opts,
+  historyStore,
+  hardExcludeDays = opts.hardExcludeDays,
+}) {
+  const params = resolveDifficultyWordParams(difficulty, opts);
+  const cleanupFiles = [];
+  let wordsArg = params.wordlist;
+  let avoidFile = null;
+  let xwordsMinScore = params.minScore;
+  let hardExcludedCount = 0;
+
+  const cooldownDays = opts.recencyDays;
+  const nearest =
+    cooldownDays > 0 || hardExcludeDays > 0
+      ? computeNearestWordUsage(historyStore, date)
+      : new Map();
+
+  const recencyForWord = (wordKey) => {
+    const distance = nearest.get(wordKey);
+    if (cooldownDays <= 0 || distance === undefined) {
+      return { freshness: 1, multiplier: 1, overlapWeight: 0 };
+    }
+    const freshness = Math.max(0, Math.min(1, distance / cooldownDays));
+    const multiplier =
+      opts.recencyMinMultiplier + (1 - opts.recencyMinMultiplier) * freshness;
+    return { freshness, multiplier, overlapWeight: 1 - freshness };
+  };
+
+  if (params.isScored && (cooldownDays > 0 || hardExcludeDays > 0)) {
+    const baseTxtPath = resolveScoredWordlistPath(params.wordlist, opts.wordsDir);
+    const entries = baseTxtPath ? loadScoredWordlist(baseTxtPath) : null;
+    if (entries) {
+      const lines = [];
+      let changed = false;
+      for (const { word, score } of entries) {
+        if (params.minScore > 0 && score < params.minScore) continue;
+        const wordKey = opts.foldDiacritics
+          ? foldRomanian(word)
+          : normalizeAnswerKey(word);
+        const distance = nearest.get(wordKey);
+        if (hardExcludeDays > 0 && distance !== undefined && distance <= hardExcludeDays) {
+          hardExcludedCount++;
+          changed = true;
+          continue;
+        }
+        const { multiplier } = recencyForWord(wordKey);
+        const effectiveScore = Math.max(1, Math.round(score * multiplier));
+        if (effectiveScore !== score) changed = true;
+        lines.push(`${word}\t${effectiveScore}`);
+      }
+      if (changed) {
+        mkdirSync(RECENCY_WORDLIST_DIR, { recursive: true });
+        const filePath = join(
+          RECENCY_WORDLIST_DIR,
+          `${date}-${difficulty}-${process.pid}-${Math.random().toString(16).slice(2, 8)}.txt`,
+        );
+        writeFileSync(filePath, `${lines.join('\n')}\n`, 'utf8');
+        cleanupFiles.push(filePath);
+        wordsArg = filePath;
+        // Base-score qualification already filtered above; let demoted
+        // effective scores fall below the original min-score cutoff.
+        xwordsMinScore = 0;
+      }
+    }
+  }
+
+  if (opts.overlapPenalty > 0 && cooldownDays > 0) {
+    const lines = [];
+    for (const [wordKey, distance] of nearest) {
+      if (distance >= cooldownDays) continue;
+      const weight = 1 - Math.max(0, distance / cooldownDays);
+      if (weight <= 0) continue;
+      lines.push(`${wordKey}\t${weight.toFixed(4)}`);
+    }
+    if (lines.length > 0) {
+      mkdirSync(RECENCY_WORDLIST_DIR, { recursive: true });
+      const filePath = join(
+        RECENCY_WORDLIST_DIR,
+        `${date}-${difficulty}-${process.pid}-${Math.random().toString(16).slice(2, 8)}.avoid.txt`,
+      );
+      writeFileSync(filePath, `${lines.join('\n')}\n`, 'utf8');
+      cleanupFiles.push(filePath);
+      avoidFile = filePath;
+    }
+  }
+
+  return {
+    wordsArg,
+    logicalWordlist: params.wordlist,
+    minScore: xwordsMinScore,
+    wordBias: params.wordBias,
+    bestOf: params.bestOf,
+    avoidFile,
+    cleanupFiles,
+    hardExcludedCount,
+    hardExcludeDays,
+  };
+}
+
+function longestCommonTokenRun(aTokens, bTokens) {
+  if (aTokens.length === 0 || bTokens.length === 0) return 0;
+  let prev = new Array(bTokens.length + 1).fill(0);
+  let best = 0;
+  for (const wa of aTokens) {
+    const cur = new Array(bTokens.length + 1).fill(0);
+    for (let j = 1; j <= bTokens.length; j++) {
+      if (wa === bTokens[j - 1]) {
+        cur[j] = prev[j - 1] + 1;
+        if (cur[j] > best) best = cur[j];
+      }
+    }
+    prev = cur;
+  }
+  return best;
+}
+
+function cluesTooSimilar(a, b) {
+  if (a.normalized === b.normalized) return true;
+  if (Math.min(a.tokenSet.size, b.tokenSet.size) < 3) return false;
+  let shared = 0;
+  for (const token of a.tokenSet) {
+    if (b.tokenSet.has(token)) shared++;
+  }
+  if (shared < 3) return false;
+  const union = a.tokenSet.size + b.tokenSet.size - shared;
+  const jaccard = shared / union;
+  const containment = shared / Math.min(a.tokenSet.size, b.tokenSet.size);
+  if (jaccard >= CLUE_SIMILARITY_JACCARD) return true;
+  if (
+    Math.min(a.tokenSet.size, b.tokenSet.size) >= CLUE_SIMILARITY_MIN_TOKENS &&
+    containment >= CLUE_SIMILARITY_CONTAINMENT
+  ) {
+    return true;
+  }
+  if (Math.min(a.tokens.length, b.tokens.length) >= CLUE_SIMILARITY_LONGEST_RUN) {
+    return longestCommonTokenRun(a.tokens, b.tokens) >= CLUE_SIMILARITY_LONGEST_RUN;
+  }
+  return false;
+}
+
+function findSimilarClue(candidate, others) {
+  for (const other of others) {
+    if (cluesTooSimilar(candidate, other)) return other;
+  }
+  return null;
+}
+
 // -------------------- CLI argument parsing --------------------
 
 function printUsage() {
@@ -313,7 +592,6 @@ Batch Generation Options:
   --end <YYYY-MM-DD>        Inclusive end date (alternative to --days)
   --difficulties <csv>      Restrict to a subset of easy,medium,hard (default: all scheduled slots)
   --force                   Overwrite existing puzzles instead of skipping them
-  --concurrency <N>         Parallel puzzles to process at once (default: 1)
   --seed-salt <str>         Salt for deterministic grid seeds (default: rebusache-2026)
   --words <name>            Override xwords wordlist for all difficulties (default: ro_freq)
   --words-easy <name>       Override wordlist for easy puzzles
@@ -323,6 +601,11 @@ Batch Generation Options:
   --word-bias <float>       Override frequency bias exponent for candidate shuffling (0 = uniform)
   --best-of <N>             Override xwords --best-of fill count per grid attempt
   --max-grid-attempts <N>   Override max DEX-gated grid rejection/regeneration attempts per puzzle
+  --recency-days <N>        Recency cooldown in days for word score downgrades (default: 365; 0 disables)
+  --recency-min-multiplier <float>
+                            Minimum score multiplier for recently used words (default: 0.5)
+  --hard-exclude-days <N>   Exclude words used within the last N days, with automatic relaxation if no grid fills (default: 21; 0 disables)
+  --overlap-penalty <float> Composite penalty per recent-word overlap during --best-of (default: 25; 0 disables)
   --fold-diacritics         Fold Romanian diacritics to ASCII A-Z in generated grids
   --skip-llm                Use placeholder clues instead of calling the LLM (for testing)
   --dry-run                 Show what would be generated without creating files or calling LLM
@@ -364,7 +647,6 @@ function parseArgs(argv) {
     continueFromLatest: false,
     difficulties: [...DIFFICULTIES],
     force: false,
-    concurrency: 1,
     seedSalt: 'rebusache-2026',
     wordsAll: null,
     wordsByDiff: {},
@@ -372,6 +654,10 @@ function parseArgs(argv) {
     wordBias: null,
     bestOf: null,
     maxGridAttempts: null,
+    recencyDays: 365,
+    recencyMinMultiplier: 0.5,
+    hardExcludeDays: 21,
+    overlapPenalty: 25,
     foldDiacritics: false,
     skipLlm: false,
     dryRun: false,
@@ -444,10 +730,6 @@ function parseArgs(argv) {
       case '--force':
         opts.force = true;
         break;
-      case '--concurrency':
-        opts.concurrency = Math.max(1, Math.min(16, Number(nextVal(i, arg)) || 1));
-        i++;
-        break;
       case '--seed-salt':
         opts.seedSalt = nextVal(i, arg);
         i++;
@@ -484,6 +766,42 @@ function parseArgs(argv) {
         opts.maxGridAttempts = Math.max(1, Math.floor(Number(nextVal(i, arg)) || 1));
         i++;
         break;
+      case '--recency-days': {
+        const value = Math.floor(Number(nextVal(i, arg)));
+        if (!Number.isFinite(value) || value < 0) {
+          throw new Error('--recency-days must be a non-negative number.');
+        }
+        opts.recencyDays = value;
+        i++;
+        break;
+      }
+      case '--recency-min-multiplier': {
+        const value = Number(nextVal(i, arg));
+        if (!Number.isFinite(value) || value < 0 || value > 1) {
+          throw new Error('--recency-min-multiplier must be between 0 and 1.');
+        }
+        opts.recencyMinMultiplier = value;
+        i++;
+        break;
+      }
+      case '--hard-exclude-days': {
+        const value = Math.floor(Number(nextVal(i, arg)));
+        if (!Number.isFinite(value) || value < 0) {
+          throw new Error('--hard-exclude-days must be a non-negative number.');
+        }
+        opts.hardExcludeDays = value;
+        i++;
+        break;
+      }
+      case '--overlap-penalty': {
+        const value = Number(nextVal(i, arg));
+        if (!Number.isFinite(value) || value < 0) {
+          throw new Error('--overlap-penalty must be a non-negative number.');
+        }
+        opts.overlapPenalty = value;
+        i++;
+        break;
+      }
       case '--fold-diacritics':
         opts.foldDiacritics = true;
         break;
@@ -632,6 +950,42 @@ function saveManifestAtomic(outputDir, manifest, obfKey) {
   return normalized;
 }
 
+function isFileReferencedByManifest(manifest, relativeFile, except = null) {
+  for (const [date, dayEntry] of Object.entries(manifest.days)) {
+    for (const diff of DIFFICULTIES) {
+      const entry = dayEntry?.[diff];
+      if (!entry || entry.file !== relativeFile) continue;
+      if (except && except.date === date && except.difficulty === diff) continue;
+      return true;
+    }
+  }
+  return false;
+}
+
+function pruneOrphanPuzzleFiles(outputDir, manifest) {
+  const dataDir = join(outputDir, 'data');
+  if (!existsSync(dataDir)) return 0;
+
+  const referencedPaths = new Set();
+  for (const dayEntry of Object.values(manifest.days)) {
+    for (const diff of DIFFICULTIES) {
+      const info = dayEntry?.[diff];
+      if (info) referencedPaths.add(resolvePublicFile(outputDir, info.file));
+    }
+  }
+
+  let removed = 0;
+  for (const entry of readdirSync(dataDir, { withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith('.json')) continue;
+    const fullPath = join(dataDir, entry.name);
+    if (!referencedPaths.has(fullPath)) {
+      rmSync(fullPath, { force: true });
+      removed++;
+    }
+  }
+  return removed;
+}
+
 function writeObfuscatedPuzzle(outputDir, puzzle, obfKey) {
   const relPath = puzzleFilePath(puzzle.date, puzzle.difficulty, obfKey);
   const fullPath = resolvePublicFile(outputDir, relPath);
@@ -723,18 +1077,17 @@ function isBetterDexSummary(candidate, best) {
   return candidate.totalPenalty < best.totalPenalty;
 }
 
-async function runXwordsOnce({ xwordsBin, wordsDir, date, difficulty, seed, opts }) {
+async function runXwordsOnce({ xwordsBin, wordsDir, date, difficulty, seed, opts, prepared }) {
   const preset = DIFFICULTY_PRESETS[difficulty];
-  const wordlist = opts.wordsByDiff[difficulty] || opts.wordsAll || preset.words;
+  const { wordsArg, logicalWordlist, minScore, wordBias, bestOf, avoidFile } = prepared;
   const title = formatTitle(date, difficulty);
   const year = date.slice(0, 4);
-  const isScoredWordlist = wordlist === 'ro_freq' || wordlist.includes('freq');
 
   const args = [
     '--generate',
     preset.size,
     '-w',
-    wordlist,
+    wordsArg,
     '--words-dir',
     wordsDir,
     '--seed',
@@ -753,10 +1106,6 @@ async function runXwordsOnce({ xwordsBin, wordsDir, date, difficulty, seed, opts
     `${year} Rebusache`,
   ];
 
-  const minScore = opts.minScore !== null ? opts.minScore : isScoredWordlist ? preset.minScore : 0;
-  const wordBias = opts.wordBias !== null ? opts.wordBias : isScoredWordlist ? preset.wordBias : 0;
-  const bestOf = opts.bestOf !== null ? opts.bestOf : isScoredWordlist ? preset.bestOf : 1;
-
   if (minScore > 0) {
     args.push('--min-score', String(minScore));
   }
@@ -765,6 +1114,9 @@ async function runXwordsOnce({ xwordsBin, wordsDir, date, difficulty, seed, opts
   }
   if (bestOf > 1) {
     args.push('--best-of', String(bestOf));
+  }
+  if (avoidFile && opts.overlapPenalty > 0) {
+    args.push('--avoid-words', avoidFile, '--overlap-penalty', String(opts.overlapPenalty));
   }
   if (opts.foldDiacritics) {
     args.push('--fold-diacritics');
@@ -783,7 +1135,7 @@ async function runXwordsOnce({ xwordsBin, wordsDir, date, difficulty, seed, opts
     width: parsed.width,
     height: parsed.height,
     seed: parsed.seed ?? seed,
-    words_source: parsed.words_source || wordlist,
+    words_source: logicalWordlist,
     fold_diacritics: Boolean(parsed.fold_diacritics),
     grid: parsed.grid,
     across: parsed.across,
@@ -791,7 +1143,15 @@ async function runXwordsOnce({ xwordsBin, wordsDir, date, difficulty, seed, opts
   };
 }
 
-async function generateGridWithXwords({ xwordsBin, wordsDir, date, difficulty, opts, dexClient = null }) {
+async function generateGridWithXwords({
+  xwordsBin,
+  wordsDir,
+  date,
+  difficulty,
+  opts,
+  prepared,
+  dexClient = null,
+}) {
   const preset = DIFFICULTY_PRESETS[difficulty];
   const maxAttempts = dexClient
     ? (opts.maxGridAttempts ?? preset.maxGridAttempts ?? 1)
@@ -804,7 +1164,7 @@ async function generateGridWithXwords({ xwordsBin, wordsDir, date, difficulty, o
     const seed = deriveSeed(date, difficulty, opts.seedSalt, attempt);
     let puzzle;
     try {
-      puzzle = await runXwordsOnce({ xwordsBin, wordsDir, date, difficulty, seed, opts });
+      puzzle = await runXwordsOnce({ xwordsBin, wordsDir, date, difficulty, seed, opts, prepared });
     } catch (err) {
       lastErr = err;
       continue;
@@ -1379,7 +1739,14 @@ function chunkArray(items, chunkSize) {
 async function fillCluesForPuzzle(
   puzzle,
   llmClient,
-  { skipLlm, dexClient, dexMode, batchSize = 15, prefetchedDexDefinitions = null },
+  {
+    skipLlm,
+    dexClient,
+    dexMode,
+    batchSize = 15,
+    prefetchedDexDefinitions = null,
+    clueHistory = [],
+  },
 ) {
   const slots = [
     ...puzzle.across.map((e) => ({
@@ -1416,8 +1783,10 @@ async function fillCluesForPuzzle(
     dexDefinitions = prefetchedDexDefinitions ?? (await dexClient.lookupMany(slots.map((s) => s.answer)));
   }
 
-  const MAX_CLUE_ROUNDS = 4;
+  const MAX_CLUE_ROUNDS = 5;
   const resolvedClues = new Map();
+  const resolvedRecords = new Map();
+  const priorClues = Array.isArray(clueHistory) ? clueHistory : [];
   let pending = slots;
   const repairHistory = new Map();
 
@@ -1484,7 +1853,23 @@ async function fillCluesForPuzzle(
       }
       const check = validateClue(candidate, slot.answer, slotDexText);
       if (check.ok) {
-        resolvedClues.set(slot.id, check.clue);
+        const candidateRecord = makeClueRecord(slot.answer, check.clue);
+        const conflict =
+          findSimilarClue(candidateRecord, priorClues) ??
+          findSimilarClue(candidateRecord, resolvedRecords.values());
+        if (!conflict) {
+          resolvedClues.set(slot.id, check.clue);
+          resolvedRecords.set(slot.id, candidateRecord);
+        } else {
+          nextPending.push(slot);
+          const list = repairHistory.get(slot.id) ?? [];
+          list.push({
+            reason: `prea asemănătoare cu definiția pentru „${conflict.answer}”: „${conflict.clue}” — reformulează diferit`,
+            rejectedClue: check.clue,
+            forbiddenToken: check.forbiddenToken ?? null,
+          });
+          repairHistory.set(slot.id, list);
+        }
       } else {
         nextPending.push(slot);
         const list = repairHistory.get(slot.id) ?? [];
@@ -1860,80 +2245,166 @@ async function main() {
     console.log('\n[SIGINT] Stopping cleanly after in-flight puzzle(s) finish...');
   });
 
-  let nextIndex = 0;
+  const taskKeys = new Set(tasks.map((t) => slotKey(t.date, t.difficulty)));
+  const historyStore = loadHistoryStore(
+    opts.outputDir,
+    manifest,
+    opts.obfKey,
+    taskKeys,
+    opts.foldDiacritics,
+  );
+  console.log(
+    `History      : ${historyStore.size} puzzle(s) loaded outside the regeneration set`,
+  );
+  console.log(
+    `Recency      : cooldown=${opts.recencyDays}d, min-multiplier=${opts.recencyMinMultiplier}, hard-exclude=${opts.hardExcludeDays}d, overlap-penalty=${opts.overlapPenalty}`,
+  );
+
+  const hardWindows = [];
+  if (opts.hardExcludeDays > 0) {
+    hardWindows.push(opts.hardExcludeDays);
+    const halfWindow = Math.floor(opts.hardExcludeDays / 2);
+    if (halfWindow > 0 && halfWindow !== opts.hardExcludeDays) {
+      hardWindows.push(halfWindow);
+    }
+    hardWindows.push(0);
+  } else {
+    hardWindows.push(0);
+  }
+
+  const cleanupPrepared = (prepared) => {
+    if (!prepared) return;
+    for (const file of prepared.cleanupFiles) {
+      try {
+        rmSync(file, { force: true });
+      } catch {
+        // Ignore cleanup failures for temporary wordlists
+      }
+    }
+  };
+
   let succeeded = 0;
   let failed = 0;
   const failures = [];
   const startedAt = Date.now();
 
-  const worker = async () => {
-    while (!stopRequested) {
-      const idx = nextIndex++;
-      if (idx >= tasks.length) break;
-      const { date, difficulty } = tasks[idx];
-      const tag = `[${idx + 1}/${tasks.length}] ${date} ${difficulty.padEnd(6)}`;
-      const t0 = Date.now();
+  for (let idx = 0; idx < tasks.length && !stopRequested; idx++) {
+    const { date, difficulty } = tasks[idx];
+    const tag = `[${idx + 1}/${tasks.length}] ${date} ${difficulty.padEnd(6)}`;
+    const t0 = Date.now();
+    let prepared = null;
 
-      try {
-        const { puzzle, dexDefinitions, dexSummary, attempts } = await generateGridWithXwords({
-          xwordsBin: opts.xwordsBin,
-          wordsDir: opts.wordsDir,
+    try {
+      let gridResult = null;
+      for (let windowIdx = 0; windowIdx < hardWindows.length; windowIdx++) {
+        const windowDays = hardWindows[windowIdx];
+        prepared = prepareTaskGeneration({
           date,
           difficulty,
           opts,
-          dexClient,
+          historyStore,
+          hardExcludeDays: windowDays,
         });
-
-        await fillCluesForPuzzle(puzzle, llmClient, {
-          skipLlm: opts.skipLlm,
-          dexClient,
-          dexMode: opts.dexMode,
-          batchSize: opts.batchSize,
-          prefetchedDexDefinitions: dexDefinitions,
-        });
-
-        const info = writeObfuscatedPuzzle(opts.outputDir, puzzle, opts.obfKey);
-        if (!manifest.days[date]) manifest.days[date] = {};
-        manifest.days[date][difficulty] = info;
-        saveManifestAtomic(opts.outputDir, manifest, opts.obfKey);
-
-        succeeded++;
-        const sec = ((Date.now() - t0) / 1000).toFixed(1);
-        let dexNote = '';
-        if (dexSummary) {
-          const { invalid, obscure, sensitive, colloquial, specialist } = dexSummary.counts;
-          dexNote = dexSummary.passed
-            ? ` [DEX ok@${attempts}]`
-            : ` [DEX best@${attempts}: inv=${invalid} obs=${obscure} sens=${sensitive} col=${colloquial} spec=${specialist}]`;
-        }
-        console.log(
-          `${tag} OK (${puzzle.width}x${puzzle.height}, ${info.wordCount} words, ${sec}s)${dexNote} -> ${info.file}`,
-        );
-        if (dexSummary && !dexSummary.passed && dexSummary.flagged.length > 0) {
-          const preview = dexSummary.flagged
-            .filter((f) => ['invalid', 'obscure', 'sensitive'].includes(f.status))
-            .slice(0, 6)
-            .map((f) => `${f.word}(${f.status})`)
-            .join(', ');
-          if (preview) {
-            console.log(`${' '.repeat(tag.length)}   flagged: ${preview}`);
+        try {
+          gridResult = await generateGridWithXwords({
+            xwordsBin: opts.xwordsBin,
+            wordsDir: opts.wordsDir,
+            date,
+            difficulty,
+            opts,
+            prepared,
+            dexClient,
+          });
+          if (windowIdx > 0) {
+            console.log(
+              `${' '.repeat(tag.length)} recovered with hard exclusion relaxed to ${windowDays}d`,
+            );
           }
+          break;
+        } catch (err) {
+          cleanupPrepared(prepared);
+          prepared = null;
+          if (windowIdx === hardWindows.length - 1) throw err;
+          const msg = err instanceof Error ? err.message : String(err);
+          console.warn(
+            `${tag} grid failed with hard exclusion ${windowDays}d (${msg.slice(0, 140)}); relaxing to ${hardWindows[windowIdx + 1]}d`,
+          );
         }
-      } catch (err) {
-        failed++;
-        const msg = err instanceof Error ? err.message : String(err);
-        failures.push({ date, difficulty, msg });
-        console.error(`${tag} FAILED: ${msg}`);
       }
-    }
-  };
+      if (!gridResult) {
+        throw new Error('xwords grid generation failed with every hard-exclusion window');
+      }
 
-  const workerCount = Math.min(opts.concurrency, tasks.length);
-  await Promise.all(Array.from({ length: workerCount }, () => worker()));
+      const { puzzle, dexDefinitions, dexSummary, attempts } = gridResult;
+      const clueHistory = [...historyStore.values()].flatMap((slot) => slot.clues);
+      await fillCluesForPuzzle(puzzle, llmClient, {
+        skipLlm: opts.skipLlm,
+        dexClient,
+        dexMode: opts.dexMode,
+        batchSize: opts.batchSize,
+        prefetchedDexDefinitions: dexDefinitions,
+        clueHistory,
+      });
+
+      const previousInfo = manifest.days[date]?.[difficulty] ?? null;
+      const info = writeObfuscatedPuzzle(opts.outputDir, puzzle, opts.obfKey);
+      if (!manifest.days[date]) manifest.days[date] = {};
+      manifest.days[date][difficulty] = info;
+      saveManifestAtomic(opts.outputDir, manifest, opts.obfKey);
+      if (
+        previousInfo &&
+        previousInfo.file !== info.file &&
+        !isFileReferencedByManifest(manifest, previousInfo.file, { date, difficulty })
+      ) {
+        rmSync(resolvePublicFile(opts.outputDir, previousInfo.file), { force: true });
+      }
+      historyStore.set(
+        slotKey(date, difficulty),
+        puzzleHistoryRecord(puzzle, opts.foldDiacritics),
+      );
+
+      succeeded++;
+      const sec = ((Date.now() - t0) / 1000).toFixed(1);
+      let dexNote = '';
+      if (dexSummary) {
+        const { invalid, obscure, sensitive, colloquial, specialist } = dexSummary.counts;
+        dexNote = dexSummary.passed
+          ? ` [DEX ok@${attempts}]`
+          : ` [DEX best@${attempts}: inv=${invalid} obs=${obscure} sens=${sensitive} col=${colloquial} spec=${specialist}]`;
+      }
+      const excludedNote = prepared?.hardExcludedCount
+        ? ` [excluded ${prepared.hardExcludedCount} recent word(s)]`
+        : '';
+      console.log(
+        `${tag} OK (${puzzle.width}x${puzzle.height}, ${info.wordCount} words, ${sec}s)${dexNote}${excludedNote} -> ${info.file}`,
+      );
+      if (dexSummary && !dexSummary.passed && dexSummary.flagged.length > 0) {
+        const preview = dexSummary.flagged
+          .filter((f) => ['invalid', 'obscure', 'sensitive'].includes(f.status))
+          .slice(0, 6)
+          .map((f) => `${f.word}(${f.status})`)
+          .join(', ');
+        if (preview) {
+          console.log(`${' '.repeat(tag.length)}   flagged: ${preview}`);
+        }
+      }
+    } catch (err) {
+      failed++;
+      const msg = err instanceof Error ? err.message : String(err);
+      failures.push({ date, difficulty, msg });
+      console.error(`${tag} FAILED: ${msg}`);
+    } finally {
+      cleanupPrepared(prepared);
+    }
+  }
   dexClient?.flushCache();
 
+  const prunedOrphans = pruneOrphanPuzzleFiles(opts.outputDir, manifest);
   const totalSec = ((Date.now() - startedAt) / 1000).toFixed(1);
   console.log('\n=== Summary ===');
+  if (prunedOrphans > 0) {
+    console.log(`Orphans   : ${prunedOrphans} unreferenced puzzle file(s) removed`);
+  }
   console.log(`Generated : ${succeeded}`);
   if (!isContinue) {
     console.log(`Skipped   : ${skippedExisting}`);

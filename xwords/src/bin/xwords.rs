@@ -1,11 +1,12 @@
 use chrono::Datelike;
 use clap::{Parser, ValueEnum};
+use rustc_hash::FxHashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use xwords::across::AcrossFileFormat;
 use xwords::crossword::Crossword;
-use xwords::fill::filler::{score_crossword, Filler, FillerConfig, GridQuality};
+use xwords::fill::filler::{score_crossword_with_avoid, Filler, FillerConfig, GridQuality};
 use xwords::json::JsonPuzzle;
 use xwords::template::{
     analyze_template, generate_template, parse_dimensions, Symmetry, TemplateConfig,
@@ -103,6 +104,14 @@ struct Cli {
     #[arg(long = "best-of", default_value_t = 1)]
     best_of: usize,
 
+    /// File with recently used words (`WORD<TAB>WEIGHT`) penalized during best-of selection.
+    #[arg(long = "avoid-words")]
+    avoid_words: Option<PathBuf>,
+
+    /// Composite-score penalty multiplied by the summed avoid-word weight of a grid.
+    #[arg(long = "overlap-penalty", default_value_t = 0.0)]
+    overlap_penalty: f64,
+
     /// Total maximum wall-clock time in seconds.
     #[arg(short = 'm', long = "max-time", default_value_t = 60)]
     max_time: u64,
@@ -192,6 +201,37 @@ fn write_output(output: Option<&PathBuf>, rendered: &str) -> Result<(), String> 
         println!("{}", rendered);
     }
     Ok(())
+}
+
+fn load_avoid_words(path: &Path) -> Result<FxHashMap<String, f64>, String> {
+    let raw = fs::read_to_string(path)
+        .map_err(|e| format!("Failed to read avoid-words file {:?}: {}", path, e))?;
+    let mut words = FxHashMap::default();
+    for (entry_idx, raw_line) in raw.lines().enumerate() {
+        let line = raw_line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let mut parts = line.split_whitespace();
+        let Some(word) = parts.next() else {
+            continue;
+        };
+        let weight = match parts.next() {
+            Some(value) => value.parse::<f64>().map_err(|e| {
+                format!(
+                    "Invalid weight on line {} of {:?}: {}",
+                    entry_idx + 1,
+                    path,
+                    e
+                )
+            })?,
+            None => 1.0,
+        };
+        if weight.is_finite() && weight > 0.0 {
+            words.insert(word.to_uppercase(), weight);
+        }
+    }
+    Ok(words)
 }
 
 fn main() -> Result<(), String> {
@@ -292,6 +332,29 @@ fn main() -> Result<(), String> {
         }
     }
 
+    let avoid_words = if let Some(path) = &cli.avoid_words {
+        let words = load_avoid_words(path)?;
+        if cli.log {
+            eprintln!(
+                "[INFO] Loaded {} avoid word(s) (overlap_penalty={})",
+                words.len(),
+                cli.overlap_penalty
+            );
+        }
+        if words.is_empty() {
+            None
+        } else {
+            Some(words)
+        }
+    } else {
+        None
+    };
+    let overlap_penalty = if avoid_words.is_some() {
+        cli.overlap_penalty.max(0.0)
+    } else {
+        0.0
+    };
+
     let best_of = cli.best_of.max(1);
 
     let (filled_crossword, seed_used, default_title) = if let Some(ref raw_dims) = cli.generate {
@@ -354,7 +417,12 @@ fn main() -> Result<(), String> {
             match Filler::new(&trie, config).fill_with_stats(&template) {
                 Ok(outcome) => {
                     solutions_found += 1;
-                    let quality = score_crossword(&outcome.crossword, &trie);
+                    let quality = score_crossword_with_avoid(
+                        &outcome.crossword,
+                        &trie,
+                        avoid_words.as_ref(),
+                        overlap_penalty,
+                    );
                     if cli.log {
                         eprintln!(
                             "[INFO] Candidate {}/{} quality: composite={:.1} (min={}, p20={}, avg={:.1})",
@@ -458,7 +526,12 @@ fn main() -> Result<(), String> {
             match Filler::new(&trie, config).fill_with_stats(&input) {
                 Ok(outcome) => {
                     solutions_found += 1;
-                    let quality = score_crossword(&outcome.crossword, &trie);
+                    let quality = score_crossword_with_avoid(
+                        &outcome.crossword,
+                        &trie,
+                        avoid_words.as_ref(),
+                        overlap_penalty,
+                    );
                     if cli.log {
                         eprintln!(
                             "[INFO] Candidate {}/{} quality: composite={:.1} (min={}, p20={}, avg={:.1})",

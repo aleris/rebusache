@@ -31,7 +31,7 @@ cd xwords && cargo build --release && cd ..
 
 ### 2. Configure the LLM API
 
-By default, the pipeline targets **local LM Studio** (`http://localhost:1234/v1`) with model `muse-glimmer-1.5-30b-mlx` and `--concurrency 1` (no `.env` or API key needed).
+By default, the pipeline targets **local LM Studio** (`http://localhost:1234/v1`) with model `muse-glimmer-1.5-30b-mlx` and sequential generation (no `.env` or API key needed).
 
 To use another model or a remote OpenAI-compatible provider, copy `.env.example` to `.env` (`.env` is gitignored) and override the values:
 
@@ -68,7 +68,7 @@ Generate weekend puzzles according to the schedule: **Friday `easy`**, **Saturda
 node scripts/generate-puzzles.mjs --continue --days 90
 
 # Or scan an explicit calendar range (only Fri/Sat/Sun slots are generated)
-node scripts/generate-puzzles.mjs --start 2027-01-01 --days 365 --concurrency 4
+node scripts/generate-puzzles.mjs --start 2027-01-01 --days 365
 
 # Preview the plan without calling the LLM or writing files
 node scripts/generate-puzzles.mjs --continue --days 30 --dry-run
@@ -94,7 +94,7 @@ node scripts/generate-puzzles.mjs --inspect 2026-12-25 --difficulties easy
 # Rebuild the frequency-ranked Romanian wordlist (ro_freq.txt + ro_freq.bincode)
 node scripts/build-wordlist.mjs
 
-# Override wordlist or scoring thresholds (defaults to ro_freq: min-score 60/40/40, word-bias 3.5/2.5/1.5, best-of 12/4/2)
+# Override wordlist or scoring thresholds (defaults to ro_freq: min-score 60/40/40, word-bias 2.0/1.5/1.0, best-of 12/4/2)
 node scripts/generate-puzzles.mjs --continue --days 30 --words-hard ro_dex_060
 node scripts/generate-puzzles.mjs --continue --days 30 --min-score 65 --word-bias 4.0 --best-of 16
 
@@ -108,9 +108,18 @@ node scripts/generate-puzzles.mjs --migrate
 node scripts/generate-puzzles.mjs --help
 ```
 
+### Word Variety & Clue Deduplication
+
+Generation runs sequentially and loads the answers and clues of all existing puzzles (excluding the puzzles being regenerated) before starting:
+
+- **Recency-weighted word scores** — recently used answers are downgraded in a temporary copy of the scored wordlist. The multiplier follows a one-year cooldown (`--recency-days`, default `365`; `0` disables): never-used words keep their base score, a word used six months ago is multiplied by `0.75`, and a word used today by `0.5` (`--recency-min-multiplier`). Base-score qualification (`min-score`) filters the wordlist first; demoted effective scores may then fall below that cutoff so recent words remain soft-eligible while being strongly deprioritized.
+- **Hard short-window exclusion** — answers used within the last 21 days are removed from the temporary wordlist (`--hard-exclude-days`, default `21`; `0` disables). If no grid can be filled (or passes the DEX gate), the generator automatically retries with a halved window and then with exclusion disabled, so short-word constraints cannot block generation.
+- **Best-of overlap penalty** — `xwords` receives the recent words and their recency weights through `--avoid-words` and subtracts `--overlap-penalty` (default `25`) multiplied by the summed weights from each candidate grid's composite score, so `--best-of` prefers grids with fresher answers.
+- **Clue similarity repair** — every candidate clue is compared with clues from other puzzles and earlier clues in the same puzzle. Exact duplicates, high token Jaccard/containment, or long verbatim runs are rejected and only those slots are regenerated in the next repair round.
+
 ### Grounding Clues with `dexonline.ro`
 
-By default, the pipeline uses the frequency-ranked `ro_freq` wordlist (`min-score` 60/40/40, `word-bias` 3.5/2.5/1.5, `best-of` 12/4/2 across `easy`/`medium`/`hard`) and looks up Romanian dictionary definitions via `dexonline.ro` (`https://dexonline.ro/definitie/<word>/json`). Before calling the LLM, `classifyDexEntry` gates each candidate grid against tier limits for `invalid`, `obscure` (archaic/regional/rare/prefix), `sensitive` (explicit anatomical/sexual/excretory terms plus DEX `(Trv.)`/`(Vulgar)` entries; 0 on easy/medium, at most 1 on hard), `colloquial`, and `specialist` words — rejecting any grid outside the gate and retrying fresh seeds (up to 6/8/16 attempts); a puzzle fails instead of writing a flagged grid when no attempt passes. Grid answers must match the exact DEX headword spelling, including diacritics (a diacritic-folded match such as `CARA` vs `CĂRA` is rejected), and stale cached entries that no longer classify as usable are refreshed. Clue candidates are also rejected for dictionary markup/labels, truncation ellipses, long parenthetical qualifiers, excessive length (>12 words), or verbatim copying from the DEX excerpt, and regenerated in repair rounds. Lookups are throttled politely (`--dex-delay-ms 200`) and cached locally in `.cache/dexonline.json` (gitignored) so each unique word is only fetched once across large batches.
+By default, the pipeline uses the frequency-ranked `ro_freq` wordlist (`min-score` 60/40/40, `word-bias` 2.0/1.5/1.0, `best-of` 12/4/2 across `easy`/`medium`/`hard`) and looks up Romanian dictionary definitions via `dexonline.ro` (`https://dexonline.ro/definitie/<word>/json`). Before calling the LLM, `classifyDexEntry` gates each candidate grid against tier limits for `invalid`, `obscure` (archaic/regional/rare/prefix), `sensitive` (explicit anatomical/sexual/excretory terms plus DEX `(Trv.)`/`(Vulgar)` entries; 0 on easy/medium, at most 1 on hard), `colloquial`, and `specialist` words — rejecting any grid outside the gate and retrying fresh seeds (up to 12/8/16 attempts); a puzzle fails instead of writing a flagged grid when no attempt passes. Grid answers must match the exact DEX headword spelling, including diacritics (a diacritic-folded match such as `CARA` vs `CĂRA` is rejected), and stale cached entries that no longer classify as usable are refreshed. Clue candidates are also rejected for dictionary markup/labels, truncation ellipses, long parenthetical qualifiers, excessive length (>12 words), or verbatim copying from the DEX excerpt, and regenerated in repair rounds. Lookups are throttled politely (`--dex-delay-ms 200`) and cached locally in `.cache/dexonline.json` (gitignored) so each unique word is only fetched once across large batches.
 
 Two grounding modes are supported:
 - `--dex-mode prefetch` *(default)* — Fetches and caches DEX definitions for every word in the puzzle up front and injects clean, deduplicated excerpts (prioritizing `DEX '16`, `DEX '09`, `NODEX`, `DEXI`, `MDN '00`) directly into the prompt. Works with 100% of OpenAI-compatible endpoints in a single LLM request per puzzle.

@@ -7,7 +7,7 @@ restarts to avoid heavy-tailed dead ends.
 use rand::rngs::StdRng;
 use rand::seq::SliceRandom;
 use rand::{Rng, SeedableRng};
-use rustc_hash::FxHashSet;
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::time::{Duration, Instant};
 
 use crate::{
@@ -61,6 +61,17 @@ pub struct GridQuality {
 }
 
 pub fn score_crossword(crossword: &Crossword, trie: &Trie) -> GridQuality {
+    score_crossword_with_avoid(crossword, trie, None, 0.0)
+}
+
+/// Scores a completed grid, optionally subtracting an overlap penalty for
+/// recently used words (weights are summed over matching answers).
+pub fn score_crossword_with_avoid(
+    crossword: &Crossword,
+    trie: &Trie,
+    avoid_words: Option<&FxHashMap<String, f64>>,
+    overlap_penalty: f64,
+) -> GridQuality {
     let mut words = crossword.words(Direction::Across);
     words.extend(crossword.words(Direction::Down));
 
@@ -83,7 +94,16 @@ pub fn score_crossword(crossword: &Crossword, trie: &Trie) -> GridQuality {
     let p20_score = scores[scores.len() / 5];
     let sum: u64 = scores.iter().map(|&s| u64::from(s)).sum();
     let avg_score = sum as f64 / scores.len() as f64;
-    let composite = f64::from(min_score) * 2.0 + avg_score + f64::from(p20_score) * 0.5;
+
+    let overlap = match avoid_words {
+        Some(map) if overlap_penalty > 0.0 => words
+            .iter()
+            .filter_map(|w| map.get(w).copied())
+            .sum::<f64>(),
+        _ => 0.0,
+    };
+    let composite =
+        f64::from(min_score) * 2.0 + avg_score + f64::from(p20_score) * 0.5 - overlap_penalty * overlap;
 
     GridQuality {
         min_score,
@@ -532,10 +552,12 @@ impl<'s> Fill for Filler<'s> {
 mod tests {
     use std::collections::HashSet;
 
+    use rustc_hash::FxHashMap;
+
     use crate::{
         crossword::{Crossword, Direction},
         fill::{
-            filler::{Filler, FillerConfig},
+            filler::{score_crossword, score_crossword_with_avoid, Filler, FillerConfig},
             Fill,
         },
         trie::Trie,
@@ -691,6 +713,36 @@ XXX
             high_hits >= 55,
             "expected strong preference for high-score words, got {high_hits}/60"
         );
+    }
+
+    #[test]
+    fn overlap_penalty_reduces_composite_for_avoided_words() {
+        let grid = Crossword::parse(String::from(
+            "
+CAT
+ARE
+TEN
+",
+        ))
+        .unwrap();
+        let trie = Trie::build_scored([("CAT", 90), ("ARE", 80), ("TEN", 70)]);
+        let baseline = score_crossword(&grid, &trie);
+
+        let mut avoid = FxHashMap::default();
+        avoid.insert("CAT".to_string(), 1.0);
+        let penalized = score_crossword_with_avoid(&grid, &trie, Some(&avoid), 25.0);
+
+        let words = grid.words(Direction::Across).len() + grid.words(Direction::Down).len();
+        let cat_occurrences = grid
+            .words(Direction::Across)
+            .iter()
+            .chain(grid.words(Direction::Down).iter())
+            .filter(|w| *w == "CAT")
+            .count();
+        assert!(words > 1);
+        assert!(cat_occurrences >= 1);
+        let expected = baseline.composite - 25.0 * cat_occurrences as f64;
+        assert!((penalized.composite - expected).abs() < 1e-9);
     }
 
     #[test]

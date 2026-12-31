@@ -46,6 +46,12 @@ cargo build --release
 # Inspect a procedurally generated template without filling it
 ./target/release/xwords --generate 8x8 --template-only --seed 42 -l
 
+# Penalize recently used answers during --best-of selection (WORD<TAB>WEIGHT lines)
+./target/release/xwords \
+  --generate 8x8 -w ro_freq --min-score 40 --word-bias 1.5 --best-of 4 \
+  --avoid-words recent-words.tsv --overlap-penalty 25 \
+  --seed 20261226 -f json
+
 # Or fill an explicit template file (optionally ASCII-folded with --fold-diacritics)
 ./target/release/xwords \
   -i grids/starlet/puzzle_day_1_a.txt \
