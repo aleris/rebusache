@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Eraser, Eye, Pencil } from 'lucide-react';
-import type { Difficulty } from '../types/puzzle';
+import { ArrowDown, ArrowRight, Check, Eraser, Eye, Pencil } from 'lucide-react';
+import type { Difficulty, Direction } from '../types/puzzle';
 import {
   computeRevealPenalty,
   formatScore,
@@ -21,6 +21,7 @@ const DIACRITIC_KEYS: ReadonlyArray<{ ch: string; key: string }> = [
 
 interface ActionToolbarProps {
   difficulty: Difficulty;
+  direction: Direction;
   letterCount?: number;
   draftMode: boolean;
   openMenu: PuzzleMenuId;
@@ -35,6 +36,7 @@ interface ActionToolbarProps {
   onRevealChar: () => void;
   onRevealWord: () => void;
   onToggleDraft: () => void;
+  onToggleDirection: () => void;
   onClearWord: () => void;
   onClearAll: () => void;
   onInsertDiacritic: (ch: string) => void;
@@ -42,6 +44,7 @@ interface ActionToolbarProps {
 
 export const ActionToolbar: React.FC<ActionToolbarProps> = ({
   difficulty,
+  direction,
   letterCount,
   draftMode,
   openMenu,
@@ -56,6 +59,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
   onRevealChar,
   onRevealWord,
   onToggleDraft,
+  onToggleDirection,
   onClearWord,
   onClearAll,
   onInsertDiacritic,
@@ -271,6 +275,25 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
           <Pencil size={12.5} strokeWidth={2.1} />
           <span>Ciornă</span>
           <kbd className="btn-kbd">.</kbd>
+        </button>
+
+        {/* Writing direction toggle */}
+        <button
+          type="button"
+          className="news-btn"
+          title="Comută direcția de scriere (orizontal ↔ vertical) — Spațiu"
+          onClick={() => {
+            onCloseMenu();
+            onToggleDirection();
+          }}
+        >
+          {direction === 'across' ? (
+            <ArrowDown size={13} strokeWidth={2.1} />
+          ) : (
+            <ArrowRight size={13} strokeWidth={2.1} />
+          )}
+          <span>Direcție</span>
+          <kbd className="btn-kbd">Spațiu</kbd>
         </button>
 
       </div>

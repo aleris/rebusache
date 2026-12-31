@@ -402,8 +402,9 @@ export const LandingPage: React.FC = () => {
               <p>
                 Grila se comportă asemenea unei mașini de scris: tastezi direct literele, cursorul
                 avansează automat pe direcția cuvântului activ și sare peste căsuțele negre. Cu
-                săgețile te muți sau schimbi direcția între <em>Orizontal</em> și <em>Vertical</em>,
-                iar cu <kbd className="news-kbd">Spațiu</kbd> comuți instant sensul de scriere.
+                săgețile te muți doar între căsuțe, păstrând direcția curentă, iar cu{' '}
+                <kbd className="news-kbd">Spațiu</kbd> comuți instant sensul de scriere între{' '}
+                <em>Orizontal</em> și <em>Vertical</em>.
               </p>
 
               <blockquote className="news-pullquote">

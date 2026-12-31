@@ -589,23 +589,6 @@ export const PuzzlePage: React.FC = () => {
   const handleArrow = useCallback(
     (key: 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight') => {
       if (!model) return;
-      const cell = model.cells[activeCell.row]?.[activeCell.col];
-      if (!cell) return;
-
-      const isHorizontalKey = key === 'ArrowLeft' || key === 'ArrowRight';
-      const targetDir: Direction = isHorizontalKey ? 'across' : 'down';
-
-      if (targetDir !== direction) {
-        const hasTargetWord =
-          targetDir === 'across'
-            ? Boolean(cell.acrossWordKey)
-            : Boolean(cell.downWordKey);
-        if (hasTargetWord) {
-          setDirection(targetDir);
-          return;
-        }
-      }
-
       const dRow = key === 'ArrowDown' ? 1 : key === 'ArrowUp' ? -1 : 0;
       const dCol = key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0;
       const next = findNextOpenCell(
@@ -617,15 +600,9 @@ export const PuzzlePage: React.FC = () => {
       );
       if (next) {
         setActiveCell(next);
-        const nextCell = model.cells[next.row][next.col];
-        if (targetDir === 'across' && nextCell.acrossWordKey) {
-          setDirection('across');
-        } else if (targetDir === 'down' && nextCell.downWordKey) {
-          setDirection('down');
-        }
       }
     },
-    [activeCell, direction, model],
+    [activeCell, model],
   );
 
   const handleTypeLetter = useCallback(
@@ -1762,6 +1739,7 @@ export const PuzzlePage: React.FC = () => {
               {/* Newspaper press action bar + Romanian diacritics */}
               <ActionToolbar
                 difficulty={difficulty}
+                direction={direction}
                 letterCount={model.playableCellCount}
                 draftMode={draftMode}
                 openMenu={openMenu}
@@ -1776,6 +1754,10 @@ export const PuzzlePage: React.FC = () => {
                 onRevealChar={handleRevealChar}
                 onRevealWord={handleRevealWord}
                 onToggleDraft={handleToggleDraft}
+                onToggleDirection={() => {
+                  handleToggleDirection();
+                  refocusGrid();
+                }}
                 onClearWord={handleClearWord}
                 onClearAll={handleClearAll}
                 onInsertDiacritic={(ch) => {
@@ -1840,7 +1822,7 @@ export const PuzzlePage: React.FC = () => {
 
               <div className="shortcut-grid">
                 <span className="kbd">← ↑ ↓ →</span>
-                <span>Navighează (sare peste pătrate) și schimbă direcția</span>
+                <span>Navighează între căsuțe (sare peste pătrate)</span>
 
                 <span className="kbd">Spațiu</span>
                 <span>Schimbă direcția (orizontal ↔ vertical)</span>
