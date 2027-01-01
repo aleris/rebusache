@@ -1805,7 +1805,9 @@ export const PuzzlePage: React.FC = () => {
               onClick={(e) => e.stopPropagation()}
             >
               <div className="modal-header">
-                <h2>Tastatură &amp; Legendă</h2>
+                <h2>
+                  <span className="touch-hide">Tastatură &amp; </span>Legendă
+                </h2>
                 <button
                   type="button"
                   className="news-btn news-btn-compact"

@@ -390,21 +390,26 @@ export const LandingPage: React.FC = () => {
               </p>
               <p>
                 Limba română este tratată cu respectul cuvenit: toate cuvintele păstrează
-                diacriticele autentice (<strong>Ă, Â, Î, Ș, Ț</strong>). Poți tasta cu o tastatură
-                românească, poți folosi combinațiile rapide{' '}
-                <kbd className="news-kbd">Alt+A/Q/I/S/T</kbd> sau bara de diacritice de sub grilă,
-                iar dacă preferi viteza, literele simple sunt recunoscute la verificare și
-                completate corect la final.
+                diacriticele autentice (<strong>Ă, Â, Î, Ș, Ț</strong>).{' '}
+                <span className="touch-hide">
+                  Poți tasta cu o tastatură românească sau poți folosi combinațiile rapide{' '}
+                  <kbd className="news-kbd">Alt+A/Q/I/S/T</kbd>.{' '}
+                </span>
+                Bara de diacritice de sub grilă rămâne mereu la îndemână, iar dacă preferi
+                viteza, literele simple sunt recunoscute la verificare și completate corect la
+                final.
               </p>
             </div>
 
             <div className="news-column">
               <p>
                 Grila se comportă asemenea unei mașini de scris: tastezi direct literele, cursorul
-                avansează automat pe direcția cuvântului activ și sare peste căsuțele negre. Cu
-                săgețile te muți doar între căsuțe, păstrând direcția curentă, iar cu{' '}
-                <kbd className="news-kbd">Spațiu</kbd> comuți instant sensul de scriere între{' '}
-                <em>Orizontal</em> și <em>Vertical</em>.
+                avansează automat pe direcția cuvântului activ și sare peste căsuțele negre.
+                <span className="touch-hide">
+                  {' '}Cu săgețile te muți doar între căsuțe, păstrând direcția curentă, iar cu{' '}
+                  <kbd className="news-kbd">Spațiu</kbd> comuți instant sensul de scriere între{' '}
+                  <em>Orizontal</em> și <em>Vertical</em>.
+                </span>
               </p>
 
               <blockquote className="news-pullquote">
@@ -436,7 +441,11 @@ export const LandingPage: React.FC = () => {
                 <EngravingTypewriter className="news-retro-engraving" />
                 <span className="news-retro-badge is-accent">Ă · Â · Î · Ș · Ț</span>
                 <p className="news-retro-desc">
-                  Tastatură românească, scurtături rapide Alt+A/Q/I/S/T sau bară dedicată sub grilă.
+                  Bară dedicată de diacritice sub grilă
+                  <span className="touch-hide">
+                    , tastatură românească și scurtături rapide Alt+A/Q/I/S/T
+                  </span>
+                  .
                 </p>
               </div>
 
@@ -447,7 +456,12 @@ export const LandingPage: React.FC = () => {
                   {DIFFICULTIES.map((d) => DIFFICULTY_CONFIG[d].maxScore).join(' · ')} pct
                 </span>
                 <p className="news-retro-desc">
-                  Navigare cursivă cu Săgeți, Spațiu pentru direcție, tasta punct pentru mod Ciornă.
+                  Verificare și dezvăluire direct din butoanele de sub grilă
+                  <span className="touch-hide">
+                    , plus navigare cursivă cu Săgeți, Spațiu pentru direcție și tasta punct
+                    pentru mod Ciornă
+                  </span>
+                  .
                 </p>
               </div>
 

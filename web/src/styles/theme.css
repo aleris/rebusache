@@ -5091,3 +5091,14 @@ a {
     font-size: 7px;
   }
 }
+
+/* ---------- Touch devices: hide keyboard shortcut hints ---------- */
+@media (hover: none) and (pointer: coarse) {
+  .btn-kbd,
+  .shortcut-grid,
+  .diacritics-prefix,
+  .diacritic-hint,
+  .touch-hide {
+    display: none;
+  }
+}
