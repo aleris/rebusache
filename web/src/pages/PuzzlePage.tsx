@@ -25,6 +25,7 @@ import {
   getActiveCycleFriday,
   getCycleAnchorFriday,
   getReleaseDateForDifficulty,
+  getReleaseTooltipText,
   getRoWeekdayName,
   isPuzzleReleased,
   resolveDisplayCycleFriday,
@@ -1400,6 +1401,12 @@ export const PuzzlePage: React.FC = () => {
   const nextPuzzleReleased =
     nextPuzzleDate !== null &&
     (previewMode || isPuzzleReleased(nextPuzzleDate));
+  const nextReleaseNote =
+    nextPuzzleDate && !nextPuzzleReleased
+      ? getReleaseTooltipText(nextPuzzleDate).replace(/^./, (c) =>
+          c.toLowerCase(),
+        )
+      : null;
 
   const checkUnitPenalty = getCheckWrongUnitPenalty(
     difficulty,
@@ -1702,14 +1709,20 @@ export const PuzzlePage: React.FC = () => {
                     </div>
                   </div>
                   <div className="completion-actions">
-                    {nextDifficulty && nextPuzzleDate && nextPuzzleReleased && (
-                      <Link
-                        to={`/puzzle/${nextPuzzleDate}/${nextDifficulty}`}
-                        className="news-btn active"
-                      >
-                        Următorul: {DIFFICULTY_CONFIG[nextDifficulty].label}
-                      </Link>
-                    )}
+                    {nextDifficulty && nextPuzzleDate &&
+                      (nextPuzzleReleased ? (
+                        <Link
+                          to={`/puzzle/${nextPuzzleDate}/${nextDifficulty}`}
+                          className="news-btn active"
+                        >
+                          Următorul: {DIFFICULTY_CONFIG[nextDifficulty].label}
+                        </Link>
+                      ) : (
+                        <span className="completion-meta">
+                          Următorul: {DIFFICULTY_CONFIG[nextDifficulty].label} ·{' '}
+                          {nextReleaseNote}
+                        </span>
+                      ))}
                     <Link to="/stats" className="news-btn">
                       Statistici
                     </Link>
