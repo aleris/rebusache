@@ -1394,6 +1394,12 @@ export const PuzzlePage: React.FC = () => {
       : difficulty === 'medium'
         ? 'hard'
         : null;
+  const nextPuzzleDate = nextDifficulty
+    ? getReleaseDateForDifficulty(cycleFriday, nextDifficulty)
+    : null;
+  const nextPuzzleReleased =
+    nextPuzzleDate !== null &&
+    (previewMode || isPuzzleReleased(nextPuzzleDate));
 
   const checkUnitPenalty = getCheckWrongUnitPenalty(
     difficulty,
@@ -1696,9 +1702,9 @@ export const PuzzlePage: React.FC = () => {
                     </div>
                   </div>
                   <div className="completion-actions">
-                    {nextDifficulty && (
+                    {nextDifficulty && nextPuzzleDate && nextPuzzleReleased && (
                       <Link
-                        to={`/puzzle/${resolvedDate}/${nextDifficulty}`}
+                        to={`/puzzle/${nextPuzzleDate}/${nextDifficulty}`}
                         className="news-btn active"
                       >
                         Următorul: {DIFFICULTY_CONFIG[nextDifficulty].label}
