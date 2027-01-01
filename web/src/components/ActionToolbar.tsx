@@ -83,7 +83,102 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
 
   return (
     <div className="controls-bar">
+
+      {/* First row: Edit actions */}
       <div className="controls-actions">
+        {/* Writing direction toggle */}
+        <button
+          type="button"
+          className="news-btn"
+          title="Comută direcția de scriere (orizontal ↔ vertical) — Spațiu"
+          onClick={() => {
+            onCloseMenu();
+            onToggleDirection();
+          }}
+        >
+          {direction === 'across' ? (
+            <ArrowDown size={13} strokeWidth={2.1} />
+          ) : (
+            <ArrowRight size={13} strokeWidth={2.1} />
+          )}
+          <span>Direcție</span>
+          <kbd className="btn-kbd">Spațiu</kbd>
+        </button>
+
+        {/* Draft toggle / mark */}
+        <button
+          type="button"
+          className={`news-btn ${draftMode ? 'active' : ''}`}
+          aria-pressed={draftMode}
+          title="Marchează litera curentă ca ciornă sau scrie în mod ciornă (tasta .)"
+          onClick={() => {
+            onCloseMenu();
+            onToggleDraft();
+          }}
+        >
+          <Pencil size={12.5} strokeWidth={2.1} />
+          <span>Ciornă</span>
+          <kbd className="btn-kbd">.</kbd>
+        </button>
+
+        {/* Clear menu */}
+        <div className="action-group" data-menu-root>
+          <button
+            type="button"
+            className={`news-btn danger ${openMenu === 'clear' ? 'active' : ''}`}
+            aria-expanded={openMenu === 'clear'}
+            aria-haspopup="menu"
+            onClick={() => onToggleMenu('clear')}
+          >
+            <Eraser size={13} strokeWidth={2.1} />
+            <span>Golește</span>
+            <span className="menu-dots" aria-hidden="true">
+              ···
+            </span>
+            <kbd className="btn-kbd">Alt+G</kbd>
+          </button>
+          {openMenu === 'clear' && (
+            <PopupMenu ariaLabel="Meniu golire" onDismiss={onDismissMenu}>
+              <button
+                type="button"
+                className="popover-item"
+                role="menuitem"
+                onClick={() => {
+                  onClearWord();
+                  onCloseMenu();
+                }}
+              >
+                <span>Cuvântul curent</span>
+                <kbd className="btn-kbd">Alt+⌫</kbd>
+              </button>
+              <button
+                type="button"
+                className="popover-item danger"
+                role="menuitem"
+                onClick={() => {
+                  if (!confirmClearAll) {
+                    setConfirmClearAll(true);
+                  } else {
+                    onClearAll();
+                    onCloseMenu();
+                    setConfirmClearAll(false);
+                  }
+                }}
+              >
+                <span>
+                  {confirmClearAll ? 'Confirmă golirea' : 'Tot careul'}
+                </span>
+                <kbd className="btn-kbd">⇧Alt+⌫</kbd>
+              </button>
+            </PopupMenu>
+          )}
+        </div>
+
+      </div>
+
+      {/* Second row: check + reveal actions */}
+      <div className="controls-actions">
+
         {/* Check menu */}
         <div className="action-group" data-menu-root>
           <button
@@ -208,97 +303,9 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
           )}
         </div>
 
-        {/* Clear menu */}
-        <div className="action-group" data-menu-root>
-          <button
-            type="button"
-            className={`news-btn danger ${openMenu === 'clear' ? 'active' : ''}`}
-            aria-expanded={openMenu === 'clear'}
-            aria-haspopup="menu"
-            onClick={() => onToggleMenu('clear')}
-          >
-            <Eraser size={13} strokeWidth={2.1} />
-            <span>Golește</span>
-            <span className="menu-dots" aria-hidden="true">
-              ···
-            </span>
-            <kbd className="btn-kbd">Alt+G</kbd>
-          </button>
-          {openMenu === 'clear' && (
-            <PopupMenu ariaLabel="Meniu golire" onDismiss={onDismissMenu}>
-              <button
-                type="button"
-                className="popover-item"
-                role="menuitem"
-                onClick={() => {
-                  onClearWord();
-                  onCloseMenu();
-                }}
-              >
-                <span>Cuvântul curent</span>
-                <kbd className="btn-kbd">Alt+⌫</kbd>
-              </button>
-              <button
-                type="button"
-                className="popover-item danger"
-                role="menuitem"
-                onClick={() => {
-                  if (!confirmClearAll) {
-                    setConfirmClearAll(true);
-                  } else {
-                    onClearAll();
-                    onCloseMenu();
-                    setConfirmClearAll(false);
-                  }
-                }}
-              >
-                <span>
-                  {confirmClearAll ? 'Confirmă golirea' : 'Tot careul'}
-                </span>
-                <kbd className="btn-kbd">⇧Alt+⌫</kbd>
-              </button>
-            </PopupMenu>
-          )}
-        </div>
-
-        {/* Draft toggle / mark */}
-        <button
-          type="button"
-          className={`news-btn ${draftMode ? 'active' : ''}`}
-          aria-pressed={draftMode}
-          title="Marchează litera curentă ca ciornă sau scrie în mod ciornă (tasta .)"
-          onClick={() => {
-            onCloseMenu();
-            onToggleDraft();
-          }}
-        >
-          <Pencil size={12.5} strokeWidth={2.1} />
-          <span>Ciornă</span>
-          <kbd className="btn-kbd">.</kbd>
-        </button>
-
-        {/* Writing direction toggle */}
-        <button
-          type="button"
-          className="news-btn"
-          title="Comută direcția de scriere (orizontal ↔ vertical) — Spațiu"
-          onClick={() => {
-            onCloseMenu();
-            onToggleDirection();
-          }}
-        >
-          {direction === 'across' ? (
-            <ArrowDown size={13} strokeWidth={2.1} />
-          ) : (
-            <ArrowRight size={13} strokeWidth={2.1} />
-          )}
-          <span>Direcție</span>
-          <kbd className="btn-kbd">Spațiu</kbd>
-        </button>
-
       </div>
 
-      {/* Romanian diacritics quick-insert */}
+      {/* Third row: Romanian diacritics quick-insert */}
       <div className="diacritics-strip" aria-label="Diacritice românești">
         <span className="diacritics-prefix" aria-hidden="true">
           <kbd className="btn-kbd">Alt</kbd>+
