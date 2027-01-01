@@ -1,6 +1,6 @@
 # xwords (Rebusache Grid Generator)
 
-Fast Rust crossword grid generator tailored for **Rebusache** (Romanian daily crosswords), optimized for unattended execution in GitHub Actions.
+Fast Rust crossword grid generator tailored for **Rebusache** (Romanian daily crosswords), optimized for unattended batch execution.
 
 ## Key Improvements Over Original `xwords-rs`
 
@@ -8,7 +8,7 @@ Fast Rust crossword grid generator tailored for **Rebusache** (Romanian daily cr
 - **In-place backtracking solver**: O(slots) search stack memory instead of cloning boards per candidate.
 - **Full-grid word uniqueness**: Prevents duplicate words across the entire puzzle, including non-intersecting slots.
 - **Random restarts & deterministic seeds**: `--attempt-time` restarts out of heavy-tailed dead ends; `--seed` guarantees cross-platform reproducible fills.
-- **Collision-free, bounded caches**: Pattern-keyed caches with memory caps to avoid OOM on CI runners.
+- **Collision-free, bounded caches**: Pattern-keyed caches with memory caps to avoid OOM.
 - **Runtime wordlist paths**: Resolves `--words` from `--words-dir`, `./words`, `<exe_dir>/words`, or direct file paths (no hardcoded compile-time paths).
 - **Romanian diacritics folding & sanitization**: Rejects multi-word/hyphenated entries (e.g. spaces/hyphens), normalizes legacy cedillas (`Ş/Ţ` → `Ș/Ț`), and supports `--fold-diacritics` for classic ASCII Romanian *rebus* rules.
 - **Structured JSON output**: `--format json` emits grid rows plus standard numbered `across` and `down` entries ready for the LLM clue pipeline and static frontend.

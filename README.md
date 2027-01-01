@@ -2,7 +2,7 @@
 
 Romanian newspaper-style crossword puzzles (*cuvinte încrucișate*) published as a weekend series. Each weekend has three puzzles that unlock one per day at **02:00 local time**: **Easy on Friday**, **Normal on Saturday**, and **Hard on Sunday**.
 
-Instead of running a daily cron workflow, puzzles are pre-generated in large batches locally (grids via the Rust `xwords` solver + Romanian clues via any OpenAI-compatible LLM API), stored in an obfuscated format inside `web/public/puzzles/`, and published to GitHub Pages via a standard GitHub Actions workflow.
+Instead of running a daily cron workflow, puzzles are pre-generated in large batches locally (grids via the Rust `xwords` solver + Romanian clues via any OpenAI-compatible LLM API), stored in an obfuscated format inside `web/public/puzzles/`, and published to Cloudflare Workers with Wrangler.
 
 ## Project Structure
 
@@ -11,7 +11,7 @@ Instead of running a daily cron workflow, puzzles are pre-generated in large bat
 - `scripts/generate-puzzles.mjs` — Local zero-dependency Node.js pipeline that generates frequency-ranked grids, gates/grounds Romanian definitions via `dexonline.ro`, fills clues via an OpenAI-compatible LLM API, and writes obfuscated puzzle files + manifest.
 - `scripts/dexonline.mjs` — Standalone CLI & library for fetching, ranking, classifying, and caching Romanian definitions from `dexonline.ro`.
 - `web/` — Static Vite + React + TypeScript frontend (`web/public/puzzles/` holds the generated obfuscated puzzles).
-- `.github/workflows/deploy.yml` — GitHub Actions workflow that builds `web/` and deploys to GitHub Pages on push to `main`.
+- `web/wrangler.jsonc` — Cloudflare Workers configuration that builds `web/` and serves `web/dist` as static assets with SPA fallback.
 
 ---
 
@@ -133,7 +133,7 @@ node scripts/dexonline.mjs agud băuni aspri
 node scripts/dexonline.mjs --json urzi cian
 ```
 
-After generating puzzles, commit `web/public/puzzles/` and push to `main` to publish them.
+After generating puzzles, commit `web/public/puzzles/` and push to `main` to publish them (Cloudflare deploys `main` automatically when the repo is connected).
 
 ---
 
@@ -145,7 +145,7 @@ Because future puzzles are committed into `web/public/puzzles/` ahead of time, R
 2. **Obfuscated payloads & manifest**: Both `web/public/puzzles/index.json` and every puzzle file are stored as `{ "v": 1, "d": "<base64>" }` using a keyed stream cipher with a per-file random IV and integrity checksum. No plaintext grids, answers, clues, or future dates appear in static files.
 3. **Client-side release gating**: `web/public/puzzles/index.json` is bundled at build time through a Vite virtual module so the landing page renders immediately without a loading state. At runtime, `web/src/lib/api.ts` filters the decoded manifest to release dates whose local **02:00** unlock moment has passed and blocks direct URL navigation to locked puzzles until their release day arrives. The landing page always shows all three difficulty cards with an availability snippet (Friday Easy, Saturday Medium, Sunday Hard). Before Friday, it keeps showing the previous weekend's puzzles until all available ones are completed; once completed, it switches to the upcoming weekend. The history calendar is organized around Friday–Sunday weekend cycles. The "Vezi ediția anterioară" link opens the history calendar on the previous edition's month with that week selected.
    - During local development (`pnpm dev`), you can append `?preview=1` to preview scheduled future puzzles, `?reveal=1` (or `?reveal`) to display each answer word after its clue, and `?date=YYYY-MM-DD` to simulate local noon on that ISO date (release gates, active weekend cycle, and archive reflect how the app looks on that day). All dev query parameters are automatically stripped out in production builds.
-4. **Optional custom key**: By default a shared built-in key is used so local generation and deployment work out of the box. If you want to customize it, set `PUZZLE_OBF_KEY` in `.env` when generating and set a GitHub repository variable `PUZZLE_OBF_KEY` (passed as `VITE_PUZZLE_KEY` in `.github/workflows/deploy.yml`).
+4. **Optional custom key**: By default a shared built-in key is used so local generation and deployment work out of the box. If you want to customize it, set `PUZZLE_OBF_KEY` in `.env` when generating and set `VITE_PUZZLE_KEY` in the Cloudflare build environment (or `web/.env.local` for local builds).
 
 ---
 
@@ -175,7 +175,6 @@ The production domain is **https://rebusache.ro/**.
 - `web/src/lib/seo.ts` — per-route document title and description updates for the landing, puzzle, and history views.
 - `web/public/robots.txt`, `web/public/sitemap.xml`, `web/public/site.webmanifest` — crawler, sitemap, and install metadata.
 - `web/public/og-image.jpg` — 1200×630 social preview image.
-- `web/public/CNAME` — GitHub Pages custom domain (`rebusache.ro`).
 
 ---
 
@@ -199,14 +198,3 @@ For automatic deploys from GitHub in the Cloudflare dashboard, connect the repo 
 `web/pnpm-workspace.yaml` includes `packages: ['.']` so Cloudflare's pnpm 9 build environment can install the project.
 
 If you use a custom obfuscation key (`PUZZLE_OBF_KEY`), set `VITE_PUZZLE_KEY` in `web/.env.local` (or the shell environment) before `pnpm deploy`. To bind the custom domain `rebusache.ro`, uncomment the `routes` entry in `web/wrangler.jsonc` once the domain's zone is active in your Cloudflare account.
-
----
-
-## Publishing via GitHub Actions
-
-`.github/workflows/deploy.yml` builds `web/` and deploys `web/dist` to GitHub Pages automatically on every push to `main` (and via manual **Run workflow** dispatch).
-
-To enable it in your GitHub repository:
-1. Go to **Settings → Pages**.
-2. Under **Build and deployment → Source**, choose **GitHub Actions**.
-3. Push your generated puzzles in `web/public/puzzles/` to `main`.
