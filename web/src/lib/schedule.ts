@@ -189,13 +189,6 @@ export function getReleaseTooltipText(
   return `Va fi publicat în ${days} ${formatRoDaysUnit(days)}, pe data ${formatRoDateLong(dateIso)}`;
 }
 
-/** True from Friday 02:00 through Sunday, when the weekend puzzles are being released. */
-export function isPuzzleReleasePeriod(now: Date = getEffectiveNow()): boolean {
-  const weekday = now.getDay();
-  if (weekday === 5) return now.getHours() >= RELEASE_HOUR;
-  return weekday === 6 || weekday === 0;
-}
-
 export interface NextPuzzleRelease {
   date: string;
   difficulty: Difficulty;

@@ -14,7 +14,6 @@ import {
   getWeekCycleFriday,
   getWeekendReleaseDates,
   hasCycleEntries,
-  isPuzzleReleasePeriod,
   resolveDisplayCycleFriday,
 } from '../lib/schedule';
 import { useNow } from '../lib/useNow';
@@ -81,7 +80,7 @@ export const LandingPage: React.FC = () => {
   const cycleDates = getWeekendReleaseDates(cycleFriday);
   const editionNumber = getEditionNumber(cycleFriday);
   const nextPuzzle = getNextPuzzleRelease(now);
-  const showNextPuzzleNote = !isPuzzleReleasePeriod(now) && nextPuzzle !== null;
+  const showNextPuzzleNote = nextPuzzle !== null;
 
   const previousEditionFriday = useMemo(() => {
     if (!manifest) return activeCycleFriday;
