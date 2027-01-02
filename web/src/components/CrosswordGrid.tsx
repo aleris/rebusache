@@ -185,6 +185,11 @@ export const CrosswordGrid: React.FC<CrosswordGridProps> = ({
         autoComplete="off"
         autoCorrect="off"
         spellCheck={false}
+        enterKeyHint="done"
+        data-lpignore="true"
+        data-1p-ignore="true"
+        data-bwignore="true"
+        data-form-type="other"
         onFocus={() => setIsFocused(true)}
         onBlur={() => setIsFocused(false)}
         onKeyDown={handleKeyDown}
