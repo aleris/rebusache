@@ -13,6 +13,7 @@ import {
   formatScore,
   getCheckWrongUnitPenalty,
   getRevealUnitPenalty,
+  isDifficulty,
   migrateSavedPuzzleState,
   resolveLetterCount,
   roundToTenth,
@@ -663,5 +664,135 @@ describe('migrateSavedPuzzleState (v1 -> v2)', () => {
     const refinedCompleted = migrateSavedPuzzleState(completedV2, 52);
     expect(refinedCompleted.state.letterCount).toBe(52);
     expect(refinedCompleted.state.score).toBe(49);
+  });
+});
+
+describe('scoring edge cases', () => {
+  it('recognizes only the supported difficulty identifiers', () => {
+    expect(isDifficulty('easy')).toBe(true);
+    expect(isDifficulty('medium')).toBe(true);
+    expect(isDifficulty('hard')).toBe(true);
+    expect(isDifficulty('expert')).toBe(false);
+    expect(isDifficulty('')).toBe(false);
+    expect(isDifficulty(undefined)).toBe(false);
+  });
+
+  it('floors penalties at the minimum 0.1 on very large grids', () => {
+    expect(computeCheckWrongPenalty('easy', 1, 10_000)).toBe(0.1);
+    expect(computeRevealPenalty('easy', 1, 10_000)).toBe(0.1);
+    expect(getCheckWrongUnitPenalty('easy', 10_000)).toBe(0.1);
+    expect(getRevealUnitPenalty('easy', 10_000)).toBe(0.1);
+  });
+
+  it('falls back to the recorded score when penalty counts are absent', () => {
+    const state = makeV2State({
+      difficulty: 'easy',
+      letterCount: 21,
+      score: 10,
+      cells: makeCells(5, 'correct'),
+    });
+    const b = computeScoreBreakdown(state);
+    expect(b.exactCurrentMax).toBe(10);
+    expect(b.currentMax).toBe(10);
+    expect(b.projectedFinalScore).toBe(10);
+    expect(b.hasPenalty).toBe(true);
+    expect(b.rawTotalPenalty).toBe(15);
+    expect(b.totalPenalty).toBe(15);
+    expect(b.earned).toBe(6);
+    expect(b.isFlooredAtZero).toBe(false);
+  });
+
+  it('treats a zero recorded score without counts as zero without flagging over-penalty', () => {
+    const inProgress = computeScoreBreakdown(
+      makeV2State({
+        difficulty: 'easy',
+        letterCount: 21,
+        score: 0,
+        cells: makeCells(1, 'correct'),
+      }),
+    );
+    expect(inProgress.exactCurrentMax).toBe(0);
+    expect(inProgress.currentMax).toBe(0);
+    expect(inProgress.projectedFinalScore).toBe(0);
+    expect(inProgress.earned).toBe(0);
+    expect(inProgress.rawTotalPenalty).toBe(25);
+    expect(inProgress.isFlooredAtZero).toBe(false);
+
+    const completed = computeScoreBreakdown(
+      makeV2State({
+        difficulty: 'easy',
+        letterCount: 21,
+        score: 0,
+        status: 'completed',
+      }),
+    );
+    expect(completed.earned).toBe(0);
+    expect(completed.totalPenalty).toBe(25);
+    expect(completed.wasRoundedAtCompletion).toBe(false);
+  });
+
+  it('clamps a recorded score above the maximum on completion', () => {
+    const completed = computeScoreBreakdown(
+      makeV2State({
+        difficulty: 'easy',
+        letterCount: 21,
+        score: 99,
+        status: 'completed',
+      }),
+    );
+    expect(completed.earned).toBe(25);
+    expect(completed.totalPenalty).toBe(0);
+  });
+
+  it('migrates legacy in-progress saves passed directly to computeScoreBreakdown', () => {
+    const legacy = {
+      ...makeV2State({
+        difficulty: 'easy',
+        letterCount: 21,
+        score: 123,
+        status: 'in_progress',
+        revealsUsed: 0,
+        checkWrongCount: 1,
+        cells: makeCells(5, 'normal'),
+      }),
+      scoringVersion: undefined,
+      maxScore: 126,
+    };
+    const b = computeScoreBreakdown(legacy);
+    expect(b.totalMax).toBe(25);
+    expect(b.letterCount).toBe(21);
+    expect(b.currentMax).toBe(24.4);
+    expect(b.checkWrongCount).toBe(1);
+    expect(b.hasPenalty).toBe(true);
+    expect(b.isCompleted).toBe(false);
+  });
+
+  it('honors a known letter count override in breakdown calculation', () => {
+    const state = makeV2State({
+      difficulty: 'easy',
+      letterCount: 21,
+      revealsUsed: 1,
+      cells: makeCells(20, 'correct'),
+      status: 'in_progress',
+    });
+    const narrow = computeScoreBreakdown(state);
+    expect(narrow.letterCount).toBe(21);
+    expect(narrow.currentMax).toBe(23.8);
+
+    const wide = computeScoreBreakdown(state, 42);
+    expect(wide.letterCount).toBe(42);
+    expect(wide.currentMax).toBe(24.4);
+    expect(wide.revealUnitPenalty).toBe(0.6);
+    expect(wide.earned).toBe(11.9);
+  });
+
+  it('leaves unknown difficulty states untouched during migration', () => {
+    const unknown = {
+      ...makeV2State({ difficulty: 'easy' }),
+      difficulty: 'expert' as Difficulty,
+    };
+    const result = migrateSavedPuzzleState(unknown);
+    expect(result.migrated).toBe(false);
+    expect(result.state).toBe(unknown);
   });
 });
