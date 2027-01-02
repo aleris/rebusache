@@ -2233,7 +2233,8 @@ a {
   position: absolute;
   bottom: calc(100% + 7px);
   left: 50%;
-  transform: translateX(-50%);
+  transform: translateX(calc(-50% + var(--popover-shift-x, 0px)))
+    translateY(var(--popover-shift-y, 0px));
   z-index: 45;
   min-width: 235px;
   background: var(--paper-bright);
@@ -2250,7 +2251,7 @@ a {
   top: calc(100% + 7px);
   left: auto;
   right: 0;
-  transform: none;
+  transform: translate(var(--popover-shift-x, 0px), var(--popover-shift-y, 0px));
 }
 
 .nav-popover {
@@ -4766,6 +4767,48 @@ a {
   }
 }
 
+@media (max-width: 760px) {
+  .puzzle-page-shell .puzzle-masthead {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    padding: 0 0 8px;
+    margin-bottom: 8px;
+  }
+
+  .puzzle-page-shell .puzzle-masthead-left,
+  .puzzle-page-shell .puzzle-masthead-right {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
+  .puzzle-page-shell .puzzle-masthead-right {
+    justify-self: end;
+  }
+
+  .puzzle-page-shell .puzzle-edition-meta {
+    display: none;
+  }
+
+  .puzzle-page-shell .puzzle-brand-link {
+    gap: 6px;
+    min-width: 0;
+    font-size: clamp(1.15rem, 4.6vw, 1.55rem);
+  }
+
+  .puzzle-page-shell .puzzle-brand-link span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .puzzle-page-shell .puzzle-brand-seal {
+    width: 22px;
+    height: 22px;
+  }
+}
+
 @media (max-width: 620px) {
   .broadsheet-shell {
     padding: 10px 8px 18px;
@@ -5089,6 +5132,39 @@ a {
 
   .calendar-day-state {
     font-size: 7px;
+  }
+
+  /* Puzzle play screen: edge-to-edge sheet, no desk margin or page frame */
+  .broadsheet-shell.puzzle-page-shell {
+    padding: 0;
+    background-color: var(--paper-newsprint);
+    background-image: none;
+  }
+
+  .puzzle-page-shell .puzzle-sheet {
+    max-width: none;
+    padding: 10px 10px 18px;
+    border: none;
+    box-shadow: none;
+  }
+
+  .puzzle-page-shell .puzzle-masthead .btn-kbd {
+    display: none;
+  }
+
+  .puzzle-page-shell .tool-popover {
+    min-width: min(235px, calc(100vw - 16px));
+    max-width: calc(100vw - 16px);
+  }
+
+  .puzzle-page-shell .nav-popover {
+    min-width: min(260px, calc(100vw - 16px));
+  }
+}
+
+@media (max-width: 400px) {
+  .puzzle-page-shell .nav-btn-label {
+    display: none;
   }
 }
 

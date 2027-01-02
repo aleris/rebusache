@@ -1418,7 +1418,7 @@ export const PuzzlePage: React.FC = () => {
   );
 
   return (
-    <div className="broadsheet-shell puzzle-shell">
+    <div className="broadsheet-shell puzzle-shell puzzle-page-shell">
       <div className="broadsheet-paper puzzle-sheet">
         <header className="puzzle-masthead">
           <div className="puzzle-masthead-left">
@@ -1455,12 +1455,14 @@ export const PuzzlePage: React.FC = () => {
               <button
                 type="button"
                 className={`news-btn ${openMenu === 'nav' ? 'active' : ''}`}
+                title="Navigare"
+                aria-label="Navigare"
                 aria-expanded={openMenu === 'nav'}
                 aria-haspopup="menu"
                 onClick={() => handleToggleMenu('nav')}
               >
                 <Compass size={13} strokeWidth={2.1} />
-                <span>Navigare</span>
+                <span className="nav-btn-label">Navigare</span>
                 <span className="menu-dots" aria-hidden="true">
                   ···
                 </span>

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
 
 interface PopupMenuProps {
   className?: string;
@@ -17,6 +17,40 @@ export const PopupMenu: React.FC<PopupMenuProps> = ({
   children,
 }) => {
   const menuRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const el = menuRef.current;
+    if (!el) return;
+
+    const clamp = () => {
+      el.style.setProperty('--popover-shift-x', '0px');
+      el.style.setProperty('--popover-shift-y', '0px');
+      const rect = el.getBoundingClientRect();
+      const margin = 8;
+      let shiftX = 0;
+      let shiftY = 0;
+      if (rect.left < margin) {
+        shiftX = margin - rect.left;
+      } else if (rect.right > window.innerWidth - margin) {
+        shiftX = window.innerWidth - margin - rect.right;
+      }
+      if (rect.top < margin) {
+        shiftY = margin - rect.top;
+      } else if (rect.bottom > window.innerHeight - margin) {
+        shiftY = window.innerHeight - margin - rect.bottom;
+      }
+      if (shiftX !== 0) {
+        el.style.setProperty('--popover-shift-x', `${Math.round(shiftX)}px`);
+      }
+      if (shiftY !== 0) {
+        el.style.setProperty('--popover-shift-y', `${Math.round(shiftY)}px`);
+      }
+    };
+
+    clamp();
+    window.addEventListener('resize', clamp);
+    return () => window.removeEventListener('resize', clamp);
+  }, []);
 
   useEffect(() => {
     const container = menuRef.current;
